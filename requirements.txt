@@ -1,0 +1,17 @@
+python-dotenv
+pydantic
+langchain
+deepagents==0.7.32
+langgraph
+langgraph-checkpoint-postgres
+langchain-core
+langchain-openai
+langchain-deepseek
+langchain-community
+langchain-text-splitters
+langmem==0.0.30
+pypdf
+ipykernel
+psycopg[binary]
+Pillow>=10,<14
+ddgs

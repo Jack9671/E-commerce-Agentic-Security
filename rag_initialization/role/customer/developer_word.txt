@@ -1,0 +1,1 @@
+currently the application do not support customers uploading text documents to vector database, so this is empty
