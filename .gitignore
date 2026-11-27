@@ -1,6 +1,8 @@
 .venv/
 .env
+.env.*
 !.env.example
+.DS_Store
 .streamlit/secrets.toml
 .devcontainer/
 .agents/
@@ -17,3 +19,9 @@ __pycache__/
 src/agent_test_place/
 src/graphs/_internal/tests_local/
 unimportant_resources_not_for_pushing_to_github/
+/backend/agent_workspace/artifacts/
+/frontend/agent_workspace/artifacts/
+/backend/src/*.egg-info/
+/backend/src/build/
+/backend/src/dist/
+.langgraph_api/
