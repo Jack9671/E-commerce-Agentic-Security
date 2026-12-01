@@ -7,6 +7,8 @@ COPY agent ./agent
 COPY fastapi ./fastapi
 RUN python -m pip install --no-cache-dir --no-deps ./agent ./fastapi && python -m pip check
 COPY app.py auth.py http_settings.py serve.py langgraph.json ./
+COPY certs/supabase-root.crt /usr/local/share/ca-certificates/supabase-root.crt
+RUN update-ca-certificates
 RUN useradd --create-home appuser
 USER appuser
 EXPOSE 10000

@@ -1,5 +1,7 @@
 # Development and validation
 
+The deployment [Dockerfile](../../Dockerfile) installs the public [Supabase Root 2021 CA](../../certs/README.md) into the system trust store. This is required for the pinned asyncpg conversation runtime to verify the Supabase pooler's chain; a working business psycopg connection alone does not verify conversation TLS. Keep certificate and hostname verification enabled. See the certificate note for its source, fingerprint, and expiry.
+
 **Table of Contents**
 
 - 1. Source and environment entry points

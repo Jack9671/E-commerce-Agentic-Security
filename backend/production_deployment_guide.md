@@ -97,6 +97,8 @@ The conversation project does not need the business schema or synthetic seed. La
 
 Complete the local guide and its container check first. The repository's `render.yaml` defines the free services. The backend Docker image installs the constrained packages, runs as a non-root user, and starts `python serve.py`. It binds to `0.0.0.0`, honors `PORT`, and starts one worker without reload. [Render web-service port requirements](https://render.com/docs/web-services)
 
+The image also installs the public [Supabase root certificate](certs/README.md) into its system trust store. The pinned conversation runtime verifies the pooler's certificate chain; without this certificate, startup can fail with `CERTIFICATE_VERIFY_FAILED` even when the business connection succeeds. Preserve verification and update the trusted certificate deliberately rather than disabling TLS.
+
 Prepare this private setting list. Values belong in Render environment settings, not in the Blueprint or Git:
 
 | Setting | Source and purpose |
