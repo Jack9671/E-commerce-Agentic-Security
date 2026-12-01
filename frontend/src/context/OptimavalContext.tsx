@@ -1,3 +1,4 @@
+import { readChatImage, MAX_IMAGES, type ChatImage } from "../lib/chatImages"; // Share attachment policy across both chat views.
 import {
   createContext,
   lazy,
@@ -15,7 +16,7 @@ import { useLocation, useNavigate } from "react-router-dom"; // Keep routing out
 import { useStore } from "./StoreContext"; // Bind private feature state to verified accounts.
 import { useAgentLocation } from "../hooks/useAgentLocation"; // Share optional location between both surfaces.
 import type { useAgentChat } from "../hooks/useAgentChat"; // Erase the heavy native client import from the storefront bundle.
-import type { SecurityMode, ThinkingMode } from "../types/optimaval"; // Preserve existing graph choices.
+import type { ThinkingMode } from "../types/optimaval"; // Preserve existing graph choices.
 
 export type AgentChatController = ReturnType<typeof useAgentChat>; // Use the controller's exact public shape.
 export type OptimavalControllerProps = {
@@ -34,10 +35,13 @@ type Session = {
   openPanel: () => void;
   closePanel: () => void;
   select: (id?: string) => void;
+  images: ChatImage[];
+  setImages: Dispatch<SetStateAction<ChatImage[]>>;
+  addImages: (files: File[]) => Promise<void>;
+  imageError: string;
+  imagesPending: boolean;
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  mode: SecurityMode;
-  setMode: Dispatch<SetStateAction<SecurityMode>>;
   thinking: ThinkingMode;
   setThinking: Dispatch<SetStateAction<ThinkingMode>>;
   sending: boolean;
@@ -66,17 +70,59 @@ export function OptimavalProvider({
     route.pathname.startsWith("/optimaval"),
   ); // Preserve storefront code splitting.
   const [open, setOpen] = useState<boolean>(false); // Opening chat never changes the storefront route.
+  const [images, setImages] = useState<ChatImage[]>([]); // Keep attachments out of browser storage.
+  const [imageError, setImageError] = useState<string>(""); // Preserve useful attachment failures.
+  const [imagesPending, setImagesPending] = useState<boolean>(false); // Lock sending while bytes are being read.
+  const imageGeneration = useRef<number>(0); // Reject callbacks from discarded drafts.
+  const readingImages = useRef<boolean>(false); // Prevent overlapping file batches.
+  const clearImages = (): void => {
+    imageGeneration.current += 1;
+    setImages([]);
+    setImageError("");
+    setImagesPending(false);
+    readingImages.current = false;
+  }; // Invalidate pending reads on account or selection changes.
+  const addImages = async (files: File[]): Promise<void> => {
+    // Apply one policy to picker, paste, and drop.
+    if (!files.length || readingImages.current) return; // Read a single ordered batch.
+    if (images.length + files.length > MAX_IMAGES) {
+      setImageError("Attach up to 4 images per message.");
+      return;
+    } // Keep the existing draft.
+    const generation: number = imageGeneration.current; // Bind the result to this draft.
+    readingImages.current = true;
+    setImagesPending(true);
+    setImageError(""); // Show preparation progress.
+    try {
+      const incoming: ChatImage[] = await Promise.all(files.map(readChatImage));
+      if (generation === imageGeneration.current)
+        setImages((current): ChatImage[] => [...current, ...incoming]);
+    } catch (error: unknown) {
+      // Commit only a fully valid batch.
+      if (generation === imageGeneration.current)
+        setImageError(
+          error instanceof Error ? error.message : "Could not read the images.",
+        );
+    } finally {
+      // Retain text and previous images.
+      if (generation === imageGeneration.current) {
+        readingImages.current = false;
+        setImagesPending(false);
+      }
+    } // Never unlock a later draft's read.
+  }; // End attachment preparation.
   const [draft, setDraft] = useState<string>(""); // Preserve the same unsent text during view transfer.
-  const [mode, setMode] = useState<SecurityMode>("secure"); // Full-page new conversations start Secure.
   const [thinking, setThinking] = useState<ThinkingMode>("off"); // Preserve the existing initial thinking setting.
   const [sending, setSending] = useState<boolean>(false); // Retain handshake state during view transfer.
-  const lastSecure = useRef<string | undefined>(undefined); // Comparison threads never become Secure implicitly.
   const previousAccount = useRef<number | undefined>(account?.account_id); // Keep panel visibility across a login from chat.
   const sharedLocation = useAgentLocation(account?.account_id); // Location has the same account boundary as conversation state.
   const onSelect = useCallback(
     (id?: string): void => {
       setThreadId(id);
-      if (!id) setDraft(""); // Deleting the selected conversation must also discard its unsent draft.
+      if (!id) {
+        setDraft("");
+        clearImages();
+      } // Deleting the selected conversation must also discard its unsent draft.
       if (currentPath.current.startsWith("/optimaval/chat"))
         navigate(id ? `/optimaval/chat/${id}` : "/optimaval/chat");
     },
@@ -84,6 +130,7 @@ export function OptimavalProvider({
   ); // A compact send must never navigate the storefront.
   const select = (id?: string): void => {
     setDraft("");
+    clearImages();
     if (id !== threadId) setChat(null);
     onSelect(id);
   }; // Explicit history changes start a separate draft.
@@ -97,6 +144,7 @@ export function OptimavalProvider({
       if (id !== threadId) {
         setThreadId(id);
         setDraft("");
+        clearImages();
       }
     }
   }, [route.pathname]); // Reflect deep links without remounting the controller.
@@ -112,42 +160,25 @@ export function OptimavalProvider({
     );
     setChat(null);
     setDraft("");
-    setMode("secure");
+    clearImages();
     setThinking("off");
     setSending(false);
-    lastSecure.current = undefined;
     if (
       priorAccount !== undefined &&
       currentPath.current.startsWith("/optimaval/chat")
     )
       navigate("/optimaval/chat", { replace: true }); // Remove the previous account's conversation link on logout or switching accounts.
   }, [account?.account_id, navigate]); // Never show one account's private state in another session.
-  useEffect((): void => {
-    if (
-      chat?.thread &&
-      chat.thread.thread_id === threadId &&
-      chat.thread.metadata?.security_mode !== "comparison" &&
-      chat.thread.metadata?.graph_id !== "agent_without_security_control"
-    )
-      lastSecure.current = threadId;
-  }, [chat?.thread, threadId]); // Remember only a confirmed Secure selection.
-  const openPanel = (): void => {
-    setEnabled(true);
-    setMode("secure");
-    if (
-      chat?.thread?.metadata?.security_mode === "comparison" ||
-      chat?.thread?.metadata?.graph_id === "agent_without_security_control"
-    ) {
-      const previousSecure = chat.threads.find(
-        (item): boolean =>
-          item.thread_id === lastSecure.current &&
-          item.metadata?.security_mode !== "comparison" &&
-          item.metadata?.graph_id !== "agent_without_security_control",
-      ); // A previously selected Secure conversation may have been deleted.
-      select(previousSecure?.thread_id); // Start a new Secure draft when the previous selection no longer exists.
-    }
-    setOpen(true);
-  }; // Compact chat is always Secure.
+  const openPanel = (): void => { // Reopen the same account-scoped conversation.
+    setEnabled(true); // Load the shared native controller on demand.
+    setOpen(true); // Every conversation uses the same protected graph.
+  }; // Closing or reopening does not reset the draft.
+  useEffect(
+    () => (): void => {
+      imageGeneration.current += 1;
+    },
+    [],
+  ); // Reject file reads after unmount.
   const value: Session = {
     chat: previousAccount.current === account?.account_id ? chat : null,
     threadId,
@@ -155,10 +186,13 @@ export function OptimavalProvider({
     openPanel,
     closePanel: (): void => setOpen(false),
     select,
+    images,
+    setImages,
+    addImages,
+    imageError,
+    imagesPending,
     draft,
     setDraft,
-    mode,
-    setMode,
     thinking,
     setThinking,
     sending,

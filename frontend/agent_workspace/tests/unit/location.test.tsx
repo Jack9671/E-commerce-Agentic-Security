@@ -95,7 +95,7 @@ test.each([true, false])(
     const { result } = renderHook(() => useAgentLocation(1)); // Render without requesting device access.
     act((): void => { void result.current.share(); }); // Explain the failure only after explicit consent.
     expect(result.current.error).toContain(
-      secure ? "does not support" : "secure",
+      secure ? "does not support" : "HTTPS",
     ); // Preserve the reason that determines the user's next step.
     expect(result.current.value).toBeNull(); // Keep manual entry available.
   },

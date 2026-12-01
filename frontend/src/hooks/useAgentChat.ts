@@ -1,3 +1,4 @@
+import { imageContent, type ChatImage } from "../lib/chatImages"; // Preserve native multimodal message blocks.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"; // Keep owned conversation state independent of storefront records.
 import type { Thread, ThreadState } from "@langchain/langgraph-sdk"; // Use native durable thread contracts.
 // Routing is controlled by the shared Optimaval session. // Preserve conversation identity in the URL.
@@ -15,7 +16,6 @@ import type {
 
 const GRAPHS: Record<SecurityMode, string> = {
   secure: "agent_with_security_control",
-  comparison: "agent_without_security_control",
 }; // Match backend graph registrations.
 type Conversation = Thread<AgentState>; // Preserve native metadata and status fields.
 type StreamEvent = { event: string; data: unknown; id?: string }; // Normalize legacy streaming events.
@@ -54,14 +54,6 @@ export function readInterrupts(input: unknown): ReviewAction[] {
   return [...found.values()]; // Retain each independently reviewable action.
 } // End interrupt conversion.
 
-export function conversationMode(thread: Conversation | null): SecurityMode {
-  // Support earlier checkpoints without the new preference metadata.
-  return thread?.metadata?.security_mode === "comparison" ||
-    thread?.metadata?.graph_id === GRAPHS.comparison
-    ? "comparison"
-    : "secure"; // Prefer persisted graph association over browser guesses.
-} // End mode selection.
-
 function legacyHistory(state: AgentState): DisplayMessage[] {
   // Keep older conversation checkpoints readable.
   return (state.messages || [])
@@ -85,6 +77,13 @@ function legacyHistory(state: AgentState): DisplayMessage[] {
           typeof message.content === "string" && message.type !== "tool"
             ? message.content
             : "",
+        images: Array.isArray(message.content)
+          ? message.content
+              .filter((block: any): boolean => block?.type === "image_url")
+              .map((block: any): { url: string } => ({
+                url: block.image_url?.url || "",
+              }))
+          : [],
         name: typeof message.name === "string" ? message.name : undefined,
       }),
     ); // Display available visible text without provider metadata.
@@ -412,14 +411,16 @@ export function useAgentChat(
     setPartial(""); // Expose immediate in-flight feedback.
     const thinking: ThinkingMode = (target.metadata?.thinking_mode ||
       "off") as ThinkingMode; // Use the saved conversation preference.
-    const events = client.runs.stream(id, GRAPHS[conversationMode(target)], {
+    const events = client.runs.stream(id, GRAPHS.secure, {
       ...(input ? { input } : {}),
       ...(command ? { command } : {}),
       context: {
         thinking_mode: thinking,
         user_timezone:
           Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        current_location_address: readLocation ? readLocation() : currentLocation,
+        current_location_address: readLocation
+          ? readLocation()
+          : currentLocation,
       },
       streamMode: ["values", "messages-tuple", "custom"],
       streamResumable: true,
@@ -434,13 +435,21 @@ export function useAgentChat(
     text: string,
     mode: SecurityMode,
     thinking: ThinkingMode,
+    images: ChatImage[] = [],
   ): Promise<boolean> => {
     // Preserve the draft unless the turn reaches a known checkpoint.
-    if (submitting.current || running || interrupts.length || !text.trim())
+    if (
+      submitting.current ||
+      running ||
+      interrupts.length ||
+      (!text.trim() && !images.length)
+    )
       return false; // Prevent duplicate or overlapping actions in this conversation.
     submitting.current = true; // Guard the gap before React renders pending controls.
     try {
-      const currentLocation: string | null = prepareLocation ? await prepareLocation() : location; // Keep the draft while one refresh completes.
+      const currentLocation: string | null = prepareLocation
+        ? await prepareLocation()
+        : location; // Keep the draft while one refresh completes.
       if (!current()) return false; // Never submit a previous account's queued message.
       // Start a new fixed-mode history when using the empty composer.
       const target: Conversation =
@@ -448,15 +457,25 @@ export function useAgentChat(
         (await create(
           mode,
           thinking,
-          text.trim().replace(/\s+/g, " ").slice(0, 80),
+          text.trim().replace(/\s+/g, " ").slice(0, 80) || "Image conversation",
         )); // Derive a title without a model call.
       const id: string = target.thread_id; // Use the accepted backend identifier.
       if (!current()) return false; // Account changes during thread creation must also cancel the queued turn.
-      return await execute(id, target, {
-        messages: [
-          { role: "user", content: text.trim(), id: crypto.randomUUID() },
-        ],
-      }, undefined, currentLocation); // Let the backend assign identity and enforce policy.
+      return await execute(
+        id,
+        target,
+        {
+          messages: [
+            {
+              role: "user",
+              content: imageContent(text, images),
+              id: crypto.randomUUID(),
+            },
+          ],
+        },
+        undefined,
+        currentLocation,
+      ); // Let the backend assign identity and enforce policy.
     } catch (failure: unknown) {
       if (current())
         setError(

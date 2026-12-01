@@ -1,4 +1,4 @@
-export type SecurityMode = "secure" | "comparison"; // Keep graph selection distinct from thinking preferences.
+export type SecurityMode = "secure"; // Keep graph selection distinct from thinking preferences.
 export type ThinkingMode = "off" | "low" | "high" | "max"; // Match supported provider effort settings.
 export type MemoryType = "semantic" | "episodic" | "procedural"; // Expose only canonical memory categories.
 export type ReviewAction = {
@@ -11,6 +11,7 @@ export type DisplayMessage = {
   id: string;
   role: "user" | "assistant" | "tool";
   content: string;
+  images?: { url: string }[]; // Verified inline images remain private to the conversation.
   name?: string;
   tool_call_id?: string;
   status?: string;

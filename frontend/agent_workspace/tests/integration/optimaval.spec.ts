@@ -64,7 +64,7 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
   await login(customer, "customer", "customer@example.com"); // Use the fixture's delivered eligible order.
   await expect(
     customer.getByRole("combobox", { name: "Agent security mode" }),
-  ).toHaveValue("secure"); // Default to Secure.
+  ).toHaveCount(0); // The application exposes no mode selector.
   await send(customer, "Hello Optimaval");
   await complete(customer); // Create a real durable conversation.
   const conversation: string = customer.url(); // Save a shareable owner-checked route.
@@ -350,14 +350,11 @@ test("seller documents, public search, memory clearing, and both responsive them
   await sellerContext.close(); // Release only these test browser sessions.
 }); // End memory, document, and appearance browser scenario.
 
-test("Comparison review rejection, stopping, reconnection, and conversation deletion", async ({
+test("Review rejection, stopping, reconnection, and conversation deletion", async ({
   page,
 }): Promise<void> => {
   // Preserve the deliberate comparison behavior and native recovery.
   await login(page, "customer", "other@example.com");
-  await page
-    .getByRole("combobox", { name: "Agent security mode" })
-    .selectOption("comparison"); // Choose the fixed mode before creation.
   await send(page, "refund 99999");
   const review = page.getByRole("region", { name: "Refund action review" });
   await expect(review).toBeVisible(); // Comparison still requires human review before a tool write.
@@ -369,7 +366,7 @@ test("Comparison review rejection, stopping, reconnection, and conversation dele
     .click();
   await expect(
     page.getByRole("complementary", { name: "Agent diagnostics" }),
-  ).toContainText("Disabled"); // Label omitted comparison caps explicitly.
+  ).toContainText("Run concurrency"); // Label omitted comparison caps explicitly.
   await page
     .getByRole("complementary", { name: "Agent diagnostics" })
     .getByRole("button", { name: "Hide diagnostics", exact: true })

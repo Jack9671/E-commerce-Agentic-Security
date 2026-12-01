@@ -1724,3 +1724,99 @@
 }
 @media (max-width: 359px) { .ov-welcome-actions { flex-direction: column; width: 100%; max-width: 240px; } }
 @media (prefers-reduced-motion: reduce) { .ov-floating-button, .ov-resize-divider::after { transition: none; } }
+
+/* Keep attachments bounded in full and compact chat. */
+.ov-image-grid,
+.ov-image-drafts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+.ov-image-grid button {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: transparent;
+  cursor: zoom-in;
+}
+.ov-image-grid img {
+  display: block;
+  width: 128px;
+  height: 112px;
+  object-fit: cover;
+}
+.ov-image-drafts > div {
+  position: relative;
+  width: 90px;
+  min-width: 0;
+}
+.ov-image-drafts img {
+  width: 90px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.ov-image-drafts span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.ov-image-drafts button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.ov-image-expanded {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  object-fit: contain;
+  margin: auto;
+}
+.ov-attachment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ov-attachment-controls small,
+.ov-image-disclosure {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.ov-image-disclosure {
+  margin: 6px 0;
+}
+.ov-image-error {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .ov-image-drafts img {
+    height: 52px;
+    width: 72px;
+  }
+  .ov-image-drafts > div {
+    width: 72px;
+  }
+  .ov-attachment-controls .ov-button {
+    padding: 7px 10px;
+  }
+  .ov-image-disclosure {
+    font-size: 10px;
+    margin: 4px 0;
+  }
+}

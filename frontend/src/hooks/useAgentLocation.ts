@@ -63,7 +63,7 @@ export function useAgentLocation(accountId: number | undefined) { // Own the ses
   const share = useCallback((): Promise<string | null> => { // Request only after explicit opt-in or opted-in submission.
     if (pending.current) return pending.current; // Avoid duplicate device requests.
     if (owner.current === undefined) return Promise.resolve(null); // Guests cannot enable account settings.
-    const unavailable: string = !window.isSecureContext ? "Location requires a secure HTTPS page or localhost." : !navigator.geolocation ? "This browser does not support location sharing." : ""; // Distinguish support failures.
+    const unavailable: string = !window.isSecureContext ? "Location requires an HTTPS page or localhost." : !navigator.geolocation ? "This browser does not support location sharing." : ""; // Distinguish support failures.
     if (unavailable) { setError(unavailable); return Promise.resolve(null); } // Explain the actual cause.
     const version: number = ++generation.current; // Bind this request to current consent.
     setSharing(true); // Display Requesting Location.

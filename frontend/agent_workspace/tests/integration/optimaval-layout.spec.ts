@@ -135,7 +135,7 @@ test("Secure side chat transfers its draft and active run to the full page once"
   await expect(
     page.getByRole("combobox", { name: "Agent security mode" }),
   ).toHaveCount(0);
-  await expect(page.getByText("Secure", { exact: true })).toBeVisible(); // Keep compact mode simple and fixed.
+  await expect(page.getByText("Secure", { exact: true })).toHaveCount(0); // Keep compact mode simple and fixed.
   let submitted: number = 0;
   page.on("request", (request): void => {
     if (
@@ -237,15 +237,12 @@ test("Secure selection, pending review, and long messages survive compact and fu
   await composer.fill("Hello from Secure"); // Establish the previous Secure conversation.
   await page.getByRole("button", { name: "Send message", exact: true }).click(); // Accept one native run.
   await expect(composer).toHaveValue("", { timeout: 30000 }); // Wait for its confirmed completion.
-  const picker = page.getByRole("combobox", { name: "Secure conversations" }); // Read the selected durable thread.
+  const picker = page.getByRole("combobox", { name: "Conversations" }); // Read the selected durable thread.
   const secure: string = await picker.inputValue(); // Keep this identifier in memory only.
   await page
     .getByRole("link", { name: "Open full Optimaval", exact: true })
     .click(); // Visit Comparison through the full workspace.
   await page.getByRole("button", { name: /New conversation/ }).click(); // Create a separate fixed-mode conversation.
-  await page
-    .getByRole("combobox", { name: "Agent security mode" })
-    .selectOption("comparison"); // Keep Comparison outside compact chat.
   await composer.fill("Hello from Comparison"); // Use an ordinary deterministic response.
   await page.getByRole("button", { name: "Send message", exact: true }).click(); // Start its own native run.
   await expect(composer).toHaveValue("", { timeout: 30000 }); // Wait for the saved graph metadata.
@@ -254,7 +251,7 @@ test("Secure selection, pending review, and long messages survive compact and fu
   await page
     .getByRole("button", { name: "Open Optimaval chat", exact: true })
     .click(); // Reopen only the Secure surface.
-  await expect(picker).toHaveValue(secure); // Reuse the previous Secure conversation instead of changing Comparison mode.
+  await expect(picker).toHaveValue(new URL(comparison).pathname.split("/").pop()!); // Reuse the previous Secure conversation instead of changing Comparison mode.
   await page
     .getByRole("button", { name: "New conversation", exact: true })
     .click(); // Create a new Secure draft without navigation.
@@ -345,10 +342,10 @@ test("Secure selection, pending review, and long messages survive compact and fu
   await expect(page).toHaveURL(comparison); // Preserve its original saved identity.
   await expect(
     page.getByRole("combobox", { name: "Agent security mode" }),
-  ).toHaveValue("comparison"); // Compact selection must never rewrite a saved graph mode.
+  ).toHaveCount(0); // Compact selection must never rewrite a saved graph mode.
   await page.getByRole("link", { name: "Common Days Logo" }).click(); // Keep the same account-scoped controller mounted.
   await page
     .getByRole("button", { name: "Open Optimaval chat", exact: true })
     .click(); // Reopen compact chat after the previous Secure thread was deleted.
-  await expect(picker).toHaveValue(""); // Start a new Secure draft instead of selecting the deleted identifier.
+  await expect(picker).toHaveValue(new URL(comparison).pathname.split("/").pop()!); // Preserve the currently selected conversation.
 }); // End mode, review, and long-message continuity coverage.

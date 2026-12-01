@@ -16,7 +16,7 @@ Open only the topic notes and source files relevant to the task. These documents
 
 ## 2. Repository and task map
 
-Project A contains a protected refund agent, a LangHost backend with 32 traditional APIs plus compatibility and Optimaval management routes, and a React/Vite storefront with the Optimaval chat/memory/seller-document workspace and site-wide themes. Local integration and a bounded provider smoke check are verified; live Render, Vercel, and Supabase deployment remains unverified. The maps describe current source and recorded checks.
+Project A contains a protected refund agent, a LangHost backend with 32 traditional APIs plus compatibility and Optimaval management routes, and a React/Vite storefront with the Optimaval chat/memory/seller-document workspace and site-wide themes. The Render backend and Vercel storefront are deployed; public health and browser cross-origin connectivity have been verified. Local integration and bounded provider checks are recorded separately from live feature verification. The maps describe current source and recorded checks.
 
 | Area | Responsibility | Read next |
 | --- | --- | --- |

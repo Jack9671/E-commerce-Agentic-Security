@@ -15,12 +15,10 @@ function number(value: number | null | undefined): string {
 
 export function OptimavalDiagnostics({
   diagnostics,
-  secure,
   running,
   onClose,
 }: {
   diagnostics: Diagnostics | null;
-  secure: boolean;
   running: boolean;
   onClose: () => void;
 }): ReactNode {
@@ -90,12 +88,7 @@ export function OptimavalDiagnostics({
       <p className="ov-small ov-muted">
         Live measurements, saved with your conversation.
       </p>
-      {!secure && (
-        <p className="ov-callout">
-          Non Secure mode: action budgets and execution limits are disabled.
-          Counts below describe observed work and Secure-run capacity.
-        </p>
-      )}
+
       {error && (
         <p role="alert" className="ov-error">
           {error}
@@ -207,7 +200,7 @@ export function OptimavalDiagnostics({
       <section className="ov-metric-group">
         <h3>
           Account token allowance{" "}
-          {!secure && <span className="ov-badge">Disabled here</span>}
+
         </h3>
         {usage ? (
           <>
@@ -250,27 +243,27 @@ export function OptimavalDiagnostics({
       <section className="ov-metric-group">
         <h3>
           This run{" "}
-          {!secure && <span className="ov-badge">Limits disabled</span>}
+
         </h3>
         <dl className="ov-stat-list">
           <div>
             <dt>Model calls</dt>
             <dd>
               {diagnostics ? number(diagnostics.model_calls) : "—"}
-              {secure ? ` / ${usage?.limits.model_calls || 10}` : ""}
+              {` / ${usage?.limits.model_calls || 10}`}
             </dd>
           </div>
           <div>
             <dt>Completed tool calls</dt>
             <dd>
               {diagnostics ? number(diagnostics.tool_calls) : "—"}
-              {secure ? ` / ${usage?.limits.tool_calls || 10}` : ""}
+              {` / ${usage?.limits.tool_calls || 10}`}
             </dd>
           </div>
         </dl>
       </section>
       <section className="ov-metric-group">
-        <h3>Secure-run concurrency</h3>
+        <h3>Run concurrency</h3>
         <dl className="ov-stat-list">
           <div>
             <dt>This account</dt>
@@ -290,8 +283,7 @@ export function OptimavalDiagnostics({
           </div>
         </dl>
         <p className="ov-small ov-muted">
-          Review pauses release the execution slot. Non Secure runs do not use
-          these slots.
+          Review pauses release the execution slot.
         </p>
       </section>
       <p className="ov-small ov-muted">

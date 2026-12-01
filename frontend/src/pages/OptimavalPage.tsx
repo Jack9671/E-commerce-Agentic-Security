@@ -1,3 +1,4 @@
+import { ChatImageHistory } from "../components/ChatImageHistory"; // Render persisted image prompts on both surfaces.
 import {
   useCallback,
   useEffect,
@@ -11,7 +12,7 @@ import { NavLink, useLocation } from "react-router-dom"; // Preserve direct link
 import ReactMarkdown from "react-markdown"; // Render assistant text safely without raw HTML.
 import remarkGfm from "remark-gfm"; // Support ordinary tables and lists in answers.
 import { useStore } from "../context/StoreContext"; // Reuse customer and seller account login.
-import { conversationMode, readInterrupts } from "../hooks/useAgentChat"; // Keep native streaming and ownership state outside presentation.
+import { readInterrupts } from "../hooks/useAgentChat"; // Keep native streaming and ownership state outside presentation.
 import { optimavalApi } from "../lib/optimaval"; // Call protected management endpoints directly.
 import {
   ConfirmDialog,
@@ -28,7 +29,6 @@ import type {
   MemoryResponse,
   MemoryType,
   ReviewAction,
-  SecurityMode,
   ThinkingMode,
   UploadedDocument,
 } from "../types/optimaval"; // Match declared backend contracts.
@@ -241,15 +241,19 @@ function ChatContent({
   const {
     threadId,
     select,
-    mode,
-    setMode,
     thinking,
     setThinking,
+    images,
+    setImages,
+    addImages,
+    imageError,
+    imagesPending,
     draft,
     setDraft,
     sending,
     setSending,
   } = useOptimaval(); // Transfer drafts and submission state between views.
+  const imagePicker = useRef<HTMLInputElement>(null); // Trigger the accessible image picker.
   const layout = useRef<HTMLDivElement>(null); // Measure the actual chat container rather than the viewport.
   const [available, setAvailable] = useState<number>(window.innerWidth); // Bound resizing to the rendered chat width.
   useEffect(() => {
@@ -292,9 +296,6 @@ function ChatContent({
         behavior: "instant",
       });
   }, [chat.history, chat.partial, chat.interrupts]); // Follow new messages until the reader scrolls upward.
-  const secure: boolean = chat.thread
-    ? conversationMode(chat.thread) === "secure"
-    : mode === "secure"; // Use confirmed graph association for existing histories.
   const locked: boolean = chat.running || chat.interrupts.length > 0 || sending; // Freeze settings during active work or review.
   const examples: string[] =
     account?.role === "seller"
@@ -310,16 +311,29 @@ function ChatContent({
         ]; // Keep examples relevant to account role.
   const send = async (): Promise<void> => {
     // Submit only when the user presses Send or Enter.
-    if (!draft.trim() || locked) return; // Avoid empty or duplicate turns.
+    if ((!draft.trim() && !images.length) || locked || imagesPending) return; // Avoid empty or duplicate turns.
     const message: string = draft;
+    const submittedImages = images; // Snapshot attachments before awaiting native acceptance.
     setSending(true);
     follow.current = true; // Preserve the submitted text until the outcome is known.
     try {
-      const success: boolean = await chat.send(message, mode, thinking);
-      if (success)
+      const success: boolean = await chat.send(
+        message,
+        "secure",
+        thinking,
+        submittedImages,
+      );
+      if (success) {
+        setImages((current) =>
+          current.filter(
+            (image) =>
+              !submittedImages.some((submitted) => submitted.id === image.id),
+          ),
+        ); // Clear only accepted attachments.
         setDraft((current: string): string =>
           current === message ? "" : current,
         );
+      }
     } finally {
       setSending(false);
     } // Retain any newer draft and all failed submissions.
@@ -431,10 +445,6 @@ function ChatContent({
                             {String(item.metadata?.title || "Conversation")}
                           </strong>
                           <small>
-                            {conversationMode(item) === "secure"
-                              ? "Secure"
-                              : "Non Secure"}{" "}
-                            ·{" "}
                             {pendingReview
                               ? "Waiting for review"
                               : inProgress
@@ -544,9 +554,8 @@ function ChatContent({
         <div className="ov-conversation-settings">
           {compact ? (
             <>
-              <span className="ov-secure-mode">Secure</span>
               <select
-                aria-label="Secure conversations"
+                aria-label="Conversations"
                 value={threadId || ""}
                 onChange={(event): void =>
                   select(event.target.value || undefined)
@@ -554,9 +563,6 @@ function ChatContent({
               >
                 <option value="">New conversation</option>
                 {chat.threads
-                  .filter(
-                    (item): boolean => conversationMode(item) === "secure",
-                  )
                   .map(
                     (item): ReactNode => (
                       <option value={item.thread_id} key={item.thread_id}>
@@ -583,20 +589,7 @@ function ChatContent({
               >
                 ☰
               </button>{" "}
-              <label>
-                Agent mode
-                <select
-                  aria-label="Agent security mode"
-                  value={secure ? "secure" : "comparison"}
-                  disabled={Boolean(chat.thread) || locked}
-                  onChange={(event): void =>
-                    setMode(event.target.value as SecurityMode)
-                  }
-                >
-                  <option value="secure">Secure</option>
-                  <option value="comparison">Non Secure</option>
-                </select>
-              </label>
+
             </>
           )}
           <span className="ov-settings-divider" />
@@ -634,13 +627,7 @@ function ChatContent({
             </button>
           )}
         </div>
-        {!secure && (
-          <div className="ov-comparison-banner">
-            <strong>Non Secure mode</strong> · Business-policy, role-scope,
-            personal-data controls, and action budgets are disabled in this
-            agent. Account login and refund review remain required.
-          </div>
-        )}
+
         <div
           className="ov-messages"
           ref={scrollArea}
@@ -730,6 +717,7 @@ function ChatContent({
               >
                 {message.role === "assistant" && <OptimavalMark small />}
                 <div className="ov-message-body">
+                  <ChatImageHistory images={message.images} />
                   {message.content && (
                     <>
                       <div className="ov-message-label">
@@ -832,6 +820,21 @@ function ChatContent({
           </p>
           <form
             className="ov-composer"
+            onDragOver={(event): void => {
+              if (event.dataTransfer.types.includes("Files"))
+                event.preventDefault();
+            }}
+            onDrop={(event): void => {
+              event.preventDefault();
+              if (!locked) void addImages(Array.from(event.dataTransfer.files));
+            }}
+            onPaste={(event): void => {
+              const files: File[] = Array.from(event.clipboardData.files);
+              if (files.length && !locked) {
+                event.preventDefault();
+                void addImages(files);
+              }
+            }}
             onSubmit={(event: FormEvent): void => {
               event.preventDefault();
               void send();
@@ -840,6 +843,48 @@ function ChatContent({
             <label className="sr-only" htmlFor="optimaval-message">
               Message Optimaval
             </label>
+            <input
+              ref={imagePicker}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              hidden
+              aria-label="Choose chat images"
+              onChange={(event): void => {
+                void addImages(Array.from(event.target.files || []));
+                event.target.value = "";
+              }}
+            />
+            {images.length > 0 && (
+              <div className="ov-image-drafts">
+                {images.map(
+                  (image): ReactNode => (
+                    <div key={image.id}>
+                      <img src={image.url} alt={image.name} />
+                      <span title={image.name}>{image.name}</span>
+                      <button
+                        type="button"
+                        disabled={locked}
+                        aria-label={`Remove ${image.name}`}
+                        onClick={(): void =>
+                          setImages((current) =>
+                            current.filter((item) => item.id !== image.id),
+                          )
+                        }
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+            {imageError && (
+              <p role="alert" className="ov-image-error">
+                {imageError}
+              </p>
+            )}
+            {imagesPending && <p role="status">Preparing Images...</p>}
             <textarea
               id="optimaval-message"
               placeholder={
@@ -862,9 +907,25 @@ function ChatContent({
                 }
               }}
             />
+            <div className="ov-attachment-controls">
+              <button
+                className="ov-button ov-button-quiet"
+                type="button"
+                disabled={locked || imagesPending || images.length >= 4}
+                onClick={(): void => imagePicker.current?.click()}
+              >
+                Attach Images
+              </button>
+              <small>4 images max / 5 MiB each / JPEG, PNG, WebP</small>
+            </div>
+            <p className="ov-image-disclosure">
+              Images are saved with this conversation and sent to the model
+              provider. The agent does not blur or redact information inside
+              images.
+            </p>
             <div className="ov-composer-bottom">
               <span className="ov-small ov-muted">
-                {secure ? "◈ Secure agent" : "◇ Non Secure agent"}
+                Optimaval
                 <span className="ov-desktop-only">
                   {" "}
                   · Shift+Enter for a new line
@@ -885,7 +946,9 @@ function ChatContent({
                 <button
                   className="ov-send"
                   type="submit"
-                  disabled={!draft.trim() || locked}
+                  disabled={
+                    (!draft.trim() && !images.length) || locked || imagesPending
+                  }
                   aria-label="Send message"
                 >
                   {sending ? "Sending…" : "Send"}{" "}
@@ -910,7 +973,6 @@ function ChatContent({
           />
           <OptimavalDiagnostics
             diagnostics={chat.diagnostics}
-            secure={secure}
             running={chat.running}
             onClose={(): void => setDiagnosticsOpen(false)}
           />
@@ -1028,8 +1090,7 @@ function MemoryPage(): ReactNode {
       <div className="ov-memory-explainer">
         <span aria-hidden="true">◈</span>
         <p>
-          Memory belongs to your account and is shared by Secure and Non Secure
-          conversations. Updates can take about{" "}
+          Memory belongs to your account and is shared across your conversations. Updates can take about{" "}
           {data?.reflection_delay_seconds || 60} seconds after an answer.
         </p>
         <span className={`ov-badge ${data?.pending ? "ov-badge-pending" : ""}`}>

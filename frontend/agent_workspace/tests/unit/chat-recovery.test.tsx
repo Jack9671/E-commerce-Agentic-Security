@@ -81,3 +81,15 @@ test("location preparation keeps the draft submission single and respects revoca
   expect(native.runs.stream).toHaveBeenCalledTimes(1); // Submit exactly one native run.
   expect(native.runs.stream.mock.calls[0]?.[2].context.current_location_address).toBeNull(); // Recheck revoked consent before transmission.
 }); // End asynchronous submission regression.
+
+
+test("image-only prompts send exactly one native multimodal run", async (): Promise<void> => { // Cover the formerly rejected empty-text case.
+  native.runs.stream.mockClear(); // Isolate this submission's transport calls.
+  native.threads.getState.mockResolvedValue({ values: { display_history: [] }, tasks: [] }); // Restore an ordinary conversation.
+  native.runs.stream.mockImplementation(async function* (): AsyncGenerator<never> { return; }); // Complete deterministic streaming.
+  const { result } = renderHook(() => useAgentChat("saved-thread")); // Use the real submission guard.
+  await waitFor(() => expect(result.current.loading).toBe(false)); // Wait for checkpoint restoration.
+  await act(async (): Promise<void> => { await result.current.send("", "secure", "off", [{id:"one",name:"red.png",url:"data:image/png;base64,synthetic"}]); }); // Submit one image without text.
+  expect(native.runs.stream).toHaveBeenCalledTimes(1); // Do not duplicate an image run.
+  expect(native.runs.stream.mock.calls[0]?.[2].input.messages[0].content).toEqual([{type:"image_url",image_url:{url:"data:image/png;base64,synthetic"}}]); // Preserve native blocks.
+}); // End image-only submission regression.

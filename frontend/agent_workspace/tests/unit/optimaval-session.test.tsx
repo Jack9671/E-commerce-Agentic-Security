@@ -34,11 +34,14 @@ function Probe(): ReactNode {
     <>
       <output aria-label="Selection">{session.threadId || "new"}</output>
       <output aria-label="Path">{route.pathname}</output>
+      <output aria-label="Images">{session.images.length}</output>
+      <button onClick={(): void => session.select("another-thread")}>Select another conversation</button>
       <output aria-label="Draft">{session.draft || "empty"}</output>
       <output aria-label="Location">{session.location.value || "none"}</output>
       <button
         onClick={(): void => {
           session.setDraft("My question");
+          session.setImages([{id: "one", name: "red.png", url: "data:image/png;base64,synthetic"}]);
           session.location.setManual("Hanoi");
         }}
       >
@@ -84,6 +87,17 @@ test("switching accounts clears the previous conversation draft and location", a
     expect(screen.getByLabelText("Path").textContent).toBe("/optimaval/chat"),
   ); // Remove the previous account's conversation URL.
   expect(screen.getByLabelText("Selection").textContent).toBe("new"); // Do not select another account's thread.
+  expect(screen.getByLabelText("Images").textContent).toBe("0"); // Drop private image drafts too.
   expect(screen.getByLabelText("Draft").textContent).toBe("empty"); // Clear its unsent text.
   expect(screen.getByLabelText("Location").textContent).toBe("none"); // Clear its location as well.
 }); // End account-change regression.
+
+
+test("explicit conversation changes clear image drafts", (): void => { // Keep account-scoped drafts bound to their conversation.
+  store.account = { account_id: 1 }; // Start a synthetic authenticated session.
+  render(<Surface />); // Use the production provider.
+  fireEvent.click(screen.getByRole("button", { name: "Prepare draft" })); // Attach one synthetic draft.
+  expect(screen.getByLabelText("Images").textContent).toBe("1"); // Establish private state.
+  fireEvent.click(screen.getByRole("button", { name: "Select another conversation" })); // Change selection deliberately.
+  expect(screen.getByLabelText("Images").textContent).toBe("0"); // Clear previous attachments.
+}); // End selection cleanup.
