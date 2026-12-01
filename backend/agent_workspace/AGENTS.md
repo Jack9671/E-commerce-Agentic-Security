@@ -41,7 +41,7 @@ Paths in this table are relative to `backend`.
 | [custom_middlewares/long_term_memory](../agent/src/agent/_internal/custom_middlewares/long_term_memory/) | Delayed account-scoped reflection, persistence, search index, and reset |
 | [custom_middlewares/redact_pii](../agent/src/agent/_internal/custom_middlewares/redact_pii/) | Shared personal-data detectors and conditional redaction |
 | [custom_middlewares/agent_action_budget](../agent/src/agent/_internal/custom_middlewares/agent_action_budget/) | Run concurrency, account token windows, model/tool invocation caps |
-| [custom_middlewares/custom_middleware_template](../agent/src/agent/_internal/custom_middlewares/custom_middleware_template/) | Example middleware/tool scaffolding; not assembled by the two entry points |
+| [custom_middlewares/custom_middleware_template](../agent/src/agent/_internal/custom_middlewares/custom_middleware_template/) | Example middleware/tool scaffolding; not assembled by the deployed graph |
 | [Customer refund skill](../agent/src/agent/_internal/skills/customer/submit-refund-complaint/) | `SKILL.md` and `tools.py`: schema inspection and `request_customer_refund` |
 | [Seller refund skill](../agent/src/agent/_internal/skills/seller/resolve-refund-complaint/) | `SKILL.md` and `tools.py`: schema inspection and `approve_customer_refund_complaint` |
 
@@ -57,7 +57,7 @@ Refund eligibility is limited to the three conditions in `POL-RF-001`; `POL-RF-0
 
 - [PostgreSQL initialization](../../script/postgresql_initialization/) owns business schema, synthetic data, reader grants, signed identity verification, and row-level policies. Read the [data/security note](memory/data_and_security.md) before changes.
 - [Document ingestion](../../script/rag_initialization/) contains shared and seller document loaders; the customer branch currently contains only a text asset.
-- Each team has its own `requirements.txt` and `pyproject.toml`. Root [requirements](../requirements.txt) and [constraints](../constraints-langhost.txt) retain the deployment dependency union. Root [pyproject.toml](../pyproject.toml) configures shared tests only; [requirements-dev.txt](../requirements-dev.txt) supplies their tools. Root [langgraph.json](../langgraph.json) registers both server factories, graph authentication, and the custom app.
+- Each team has its own `requirements.txt` and `pyproject.toml`. Root [requirements](../requirements.txt) and [constraints](../constraints-langhost.txt) retain the deployment dependency union. Root [pyproject.toml](../pyproject.toml) configures shared tests only; [requirements-dev.txt](../requirements-dev.txt) supplies their tools. Root [langgraph.json](../langgraph.json) registers the protected server factory, graph authentication, and the custom app.
 - `backend/.env` holds cloud business/provider settings and the separate conversation `DATABASE_URI`; `.env.local` holds disposable Docker settings. Do not copy secrets into notes. [The example file](../.env.example) documents placeholders, including the separate application JWT signing secret.
 - Use `backend/.venv-langhost`; the old `backend/.venv` was removed at the user's request. Verify interpreter availability in each checkout.
 - [Schema preflight](../fastapi/src/traditional_services/prerequisites.py) reports missing canonical columns/uniqueness guards before serving; it never initializes or repairs the business database. [HTTP settings](../http_settings.py) supplies LangHost's exact-origin CORS policy, including explicitly approved Vercel origins.
