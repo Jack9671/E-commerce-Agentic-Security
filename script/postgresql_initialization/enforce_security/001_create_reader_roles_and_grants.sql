@@ -16,10 +16,13 @@ ON TABLE public.customer TO agent_customer_reader, agent_seller_reader;
 GRANT SELECT (seller_id, store_id)
 ON TABLE public.seller TO agent_customer_reader, agent_seller_reader;
 
-GRANT SELECT (order_id, customer_id, store_id, delivery_address, status, total_amount_vnd, created_at)
+GRANT SELECT (address_id, customer_id, label, is_default, receiver_name, phone, province_name, district_name, ward_name, street, updated_at)
+ON TABLE public.customer_address TO agent_customer_reader; -- Keep saved addresses private to their customer.
+
+GRANT SELECT (order_id, customer_id, store_id, receiver_name, receiver_phone, delivery_address, status, total_amount_vnd, created_at, delivered_at)
 ON TABLE public."order" TO agent_customer_reader, agent_seller_reader;
 
-GRANT SELECT (item_id, store_id, name, current_price_vnd, stock_quantity)
+GRANT SELECT (item_id, store_id, name, current_price_vnd, stock_quantity, image_url)
 ON TABLE public.item TO agent_customer_reader, agent_seller_reader;
 
 GRANT SELECT (order_id, item_id, quantity, snapshot_price_vnd)

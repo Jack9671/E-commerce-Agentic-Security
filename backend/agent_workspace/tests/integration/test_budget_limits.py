@@ -2,7 +2,7 @@
 
 from typing import Any  # Type synthetic model results.
 import pytest  # Assert budget-specific failures.
-from database.connection import connect_database  # Observe committed counters.
+from traditional_database.connection import connect_database  # Observe committed counters.
 from agent._internal.custom_middlewares.agent_action_budget.agent_concurrency.agent_concurrency import AgentConcurrencyLimitExceeded, AgentConcurrencyLimitMiddleware  # Exercise real account admission.
 from agent._internal.custom_middlewares.agent_action_budget.token_budget.token_budget import TokenBudgetExceeded, TokenBudgetMiddleware  # Exercise real token reservations.
 

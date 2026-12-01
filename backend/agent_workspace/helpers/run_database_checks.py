@@ -47,8 +47,8 @@ def main() -> int:  # Run checks without touching external services.
         environment: dict[str, str] = dict(os.environ)  # Preserve executable paths without reading local secret files.
         environment.update({"POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": str(port), "POSTGRES_DB": database, "POSTGRES_USER": "test_admin", "POSTGRES_PASSWORD": password, "PGSSLMODE": "disable", "PROJECT_A_DISPOSABLE_DB": database, "APP_JWT_SECRET": secrets.token_urlsafe(48), "PYTHON_DOTENV_DISABLED": "1", "LANGSMITH_TRACING": "false", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "DEEPSEEK_API_KEY": "test-placeholder", "OPENAI_API_KEY": "test-placeholder"})  # Isolate every dependency from live settings.
         environment.pop("LANGSMITH_AGENT_ID", None)  # Avoid inherited standalone tracing addresses.
-        command: list[str] = [sys.executable, "-m", "pytest", "-c", str(workspace.parent / "src/pyproject.toml"), "-q", *sys.argv[1:]]  # Keep configuration stable for workspace test selections.
-        return subprocess.run(command, cwd=workspace.parent / "src", env=environment).returncode  # Run through the same interpreter as the app.
+        command: list[str] = [sys.executable, "-m", "pytest", "-c", str(workspace.parent / "pyproject.toml"), "-q", *sys.argv[1:]]  # Keep configuration stable for workspace test selections.
+        return subprocess.run(command, cwd=workspace.parent, env=environment).returncode  # Run through the same interpreter as the app.
     finally:  # Stop the cluster even when a test fails.
         password_file.unlink(missing_ok=True)  # Never leave temporary credentials behind.
         if started:  # Shut down the temporary server before removing files.

@@ -2,6 +2,7 @@
 ALTER TABLE public.account ENABLE ROW LEVEL SECURITY; -- Protect account details.
 ALTER TABLE public.store ENABLE ROW LEVEL SECURITY; -- Protect stores.
 ALTER TABLE public.customer ENABLE ROW LEVEL SECURITY; -- Protect customer details.
+ALTER TABLE public.customer_address ENABLE ROW LEVEL SECURITY; -- Protect saved customer addresses.
 ALTER TABLE public.seller ENABLE ROW LEVEL SECURITY; -- Protect seller identities.
 ALTER TABLE public."order" ENABLE ROW LEVEL SECURITY; -- Protect orders.
 ALTER TABLE public.item ENABLE ROW LEVEL SECURITY; -- Protect items.
@@ -39,6 +40,10 @@ USING (customer.customer_id = app_auth.current_account_id()); -- Match the verif
 CREATE POLICY seller_read_identity -- Let sellers read their own seller row.
 ON public.seller FOR SELECT TO agent_seller_reader -- Apply to the seller reader.
 USING (seller.seller_id = app_auth.current_account_id()); -- Match the verified seller.
+
+CREATE POLICY customer_read_addresses -- Let customers read only their saved addresses.
+ON public.customer_address FOR SELECT TO agent_customer_reader -- Keep sellers outside the saved-address book.
+USING (customer_address.customer_id = app_auth.current_account_id()); -- Match the verified customer.
 
 CREATE POLICY customer_read_orders -- Let customers read their own orders.
 ON public."order" FOR SELECT TO agent_customer_reader -- Apply to the customer reader.

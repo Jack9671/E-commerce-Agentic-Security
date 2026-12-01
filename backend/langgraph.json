@@ -1,0 +1,24 @@
+{
+  "$schema": "https://langgra.ph/schema.json",
+  "python_version": "3.11",
+  "dependencies": ["./agent", "./fastapi"],
+  "graphs": {
+    "agent_with_security_control": "agent.server:secure_agent",
+    "agent_without_security_control": "agent.server:comparison_agent"
+  },
+  "auth": {
+    "path": "./auth.py:auth",
+    "disable_studio_auth": true
+  },
+  "http": {
+    "app": "./app.py:app",
+    "enable_custom_route_auth": false,
+    "logging_headers": {
+      "excludes": [
+        "authorization",
+        "cookie",
+        "x-api-key"
+      ]
+    }
+  }
+}

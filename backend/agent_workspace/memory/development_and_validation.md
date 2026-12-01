@@ -8,17 +8,17 @@
 
 ## 1. Source and environment entry points
 
-Start with the [backend map](../AGENTS.md). Production Python lives under [backend/src/agent](../../src/agent/). Local imports use `agent`, with `backend/src` on Python's module search path. Do not reintroduce the old `graphs` namespace or `graph_*` entry exports.
+Start with the [backend map](../AGENTS.md). Production code is independently packaged under [agent](../../agent/) and [fastapi](../../fastapi/); shared startup files live at the backend root. See the [backend ownership and launch guide](../../README.md). Agent imports retain the `agent` namespace; install editable packages rather than adding the old source folder to the module search path. Do not reintroduce the old `graphs` namespace or `graph_*` entry exports.
 
-Dependencies are listed in [requirements.txt](../../src/requirements.txt), including pinned Deep Agents and LangMem versions. Recheck installed versions for library-specific work. A local `backend/.venv/Scripts/python.exe` exists in the inspected checkout; verify availability in each environment. Do not infer its packages from a different Python interpreter.
+Dependencies are listed in [requirements.txt](../../requirements.txt), including pinned Deep Agents and LangMem versions. Recheck installed versions for library-specific work. Use `backend/.venv-langhost/Scripts/python.exe` with the LangHost constraints; the old `.venv` was removed at the user's request. Do not infer packages from a different Python interpreter. The connected frontend uses its own locked Node dependencies and [testing guide](../../../frontend/agent_workspace/TESTING.md).
 
-[`pyproject.toml`](../../src/pyproject.toml) installs runtime dependencies from `requirements.txt`, packages the skill Markdown and schema snapshot, and defines the `dev` extra. [`langgraph.json`](../../src/langgraph.json) registers native compiled-graph factories and the custom FastAPI application. Follow [Agent Server and API](agent_server.md) for setup, environment variables, endpoints, and cloud readiness.
+Each package defines its own dependencies, development extra, and tests. The [agent package](../../agent/pyproject.toml) packages skill Markdown and the schema snapshot. The [combined configuration](../../langgraph.json) registers unchanged native graph identifiers and the composed FastAPI application; the [agent configuration](../../agent/src/agent_api/langgraph.json) excludes traditional routes. Follow [Agent Server and API](agent_server.md) for setup, environment variables, endpoints, and cloud readiness.
 
-[Central settings](../../src/services/settings.py) load only optional `backend/src/.env` with `override=False`, before provider clients are constructed. Deployment variables take precedence. Do not print or copy credentials. Source-local legacy `LANGSMITH_AGENT_ID` settings must be removed when switching to Agent Server; use `LANGSMITH_PROJECT` for tracing.
+Root startup chooses process settings or an explicitly selected operator file before constructing clients. Each team owns a loader, using its own package-root `.env` only for direct callers. Shared private profiles live at the backend root; server commands disable implicit dotenv loading. Deployment variables take precedence. Do not print or copy credentials. Source-local legacy `LANGSMITH_AGENT_ID` settings must be removed when switching to Agent Server; use `LANGSMITH_PROJECT` for tracing.
 
 ## 2. Known configuration and path gaps
 
-Backend schema inspection reads the packaged resource, which is checked against the canonical initialization SQL. Backend environment lookups use the shared settings loader. Runtime identity is established by the server auth hook, not supplied through public context.
+Backend schema inspection reads the packaged resource, which is checked against the canonical initialization SQL. Each package owns its configuration loader and database adapters; the runtime chooses process configuration before loading either package. Runtime identity is established by the server auth hook, not supplied through public context.
 
 The separate [shared ingestion](../../../script/rag_initialization/role/all/ingest.py) and [seller ingestion](../../../script/rag_initialization/role/seller/ingest.py) scripts retain their earlier `PROJECT_ROOT = parents[3]` configuration assumptions. They are not Agent Server startup commands and are outside this backend migration. Inspect their actual paths before running ingestion.
 
@@ -26,7 +26,7 @@ Native local server checks use deterministic provider adapters and a real dispos
 
 ## 3. Choose focused verification
 
-Follow the [testing guide](../TESTING.md). Put all saved check code here, including checks of SQL/ingestion scripts. The focused pytest suite is under this workspace, configured by `backend/src/pyproject.toml`. Default checks skip database mutations unless the loopback-only test helper supplies an explicit disposable database marker. See [TESTING.md](../TESTING.md) for actual commands; dependency-owned tests in `.venv` are not project tests.
+Follow the [testing guide](../TESTING.md). Put all saved check code here, including checks of SQL/ingestion scripts. The focused pytest suite is under this workspace, configured by `backend/pyproject.toml`. Default checks skip database mutations unless the loopback-only test helper supplies an explicit disposable database marker. See [TESTING.md](../TESTING.md) for actual commands; dependency-owned tests in `.venv` are not project tests.
 
 | Change | Useful verification |
 | --- | --- |

@@ -5,7 +5,8 @@ DROP TABLE IF EXISTS -- Remove the current project tables together with their in
     complaint_others, -- Remove other complaint details.
     complaint, -- Remove complaints.
     order_item_pair, -- Remove order-item links.
-    "order", -- Remove orders.
+    "order",-- Remove orders.
+    customer_address, -- Remove customer addresses before customers.
     item, -- Remove items.
     seller, -- Remove sellers.
     customer, -- Remove customers.

@@ -1,0 +1,23 @@
+.settings-page { width: min(100%, 900px); margin: 0 auto; padding: 48px 28px 72px; color: var(--ink); }
+.settings-page h1 { margin: 0 0 28px; font-size: clamp(30px, 5vw, 42px); color: var(--brand-ink); }
+.settings-eyebrow { margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .17em; color: var(--muted); }
+.settings-card { padding: 30px; border: 1px solid var(--border); border-radius: 20px; background: var(--canvas); }
+.settings-card h2 { margin: 0 0 25px; font-size: 23px; color: var(--brand-ink); }
+.settings-location-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.settings-location-row h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
+.settings-location-row p { margin: 0; max-width: 550px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.settings-switch { flex: 0 0 52px; width: 52px; height: 30px; margin-top: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-muted); cursor: pointer; transition: background .2s; }
+.settings-switch[aria-checked="true"] { background: var(--accent-button); border-color: var(--accent-button); }
+.settings-switch-knob { display: block; width: 22px; height: 22px; border-radius: 50%; background: white; box-shadow: 0 1px 4px #0003; transition: transform .2s; }
+.settings-switch[aria-checked="true"] .settings-switch-knob { transform: translateX(22px); }
+.settings-switch:focus-visible, .settings-login:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 4px; }
+.settings-status { margin: 20px 0 0; font-size: 13px; font-weight: 700; color: var(--brand-ink); }
+.settings-note, .settings-details { font-size: 13px; line-height: 1.8; color: var(--muted); }
+.settings-details { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 12px; }
+.settings-details p { margin: 12px 0 0; }
+.settings-error { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--danger-surface); color: var(--danger); font-size: 14px; line-height: 1.6; }
+.settings-login { margin-top: 20px; padding: 12px 24px; border: 0; border-radius: 10px; background: var(--accent-button); color: white; font-weight: 700; cursor: pointer; }
+.settings-address { margin: 20px 0 0; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .settings-page { padding: 30px 18px 48px; } .settings-card { padding: 22px 18px; } .settings-location-row { gap: 14px; } }
+@media (prefers-reduced-motion: reduce) { .settings-switch, .settings-switch-knob { transition: none; } }
+@media (max-width: 600px) { .settings-card .location-attribution { flex-direction: column; align-items: flex-start; } }

@@ -16,12 +16,12 @@ Open only the topic notes and source files relevant to the task. These documents
 
 ## 2. Repository and task map
 
-Project A currently contains customer/seller refund agents with secure and nonsecure comparison variants. The backend contains an Agent Server integration and deterministic account/refund API services. Frontend application code is not yet implemented; cloud deployment remains unverified. The maps describe the inspected source, not a running deployment.
+Project A contains Secure and Comparison refund agents, a LangHost backend with 32 traditional APIs plus compatibility and Optimaval management routes, and a React/Vite storefront with the Optimaval chat/memory/seller-document workspace and site-wide themes. Local integration and a bounded provider smoke check are verified; live Render, Vercel, and Supabase deployment remains unverified. The maps describe current source and recorded checks.
 
 | Area | Responsibility | Read next |
 | --- | --- | --- |
-| [backend](backend/) | Python agent implementation, source configuration, local environment | [Backend map](backend/agent_workspace/AGENTS.md) |
-| [frontend](frontend/) | Frontend placeholder and agent workspace | [Frontend map](frontend/agent_workspace/AGENTS.md) |
+| [backend](backend/) | Independent agent/FastAPI packages and shared root LangHost startup; [package guide](backend/README.md) | [Backend map](backend/agent_workspace/AGENTS.md) |
+| [frontend](frontend/) | React storefront, typed API client, Vercel configuration, and agent workspace | [Frontend map](frontend/agent_workspace/AGENTS.md) |
 | [script](script/) | PostgreSQL schema/security and document ingestion | [Data and security](backend/agent_workspace/memory/data_and_security.md) |
 | [.gitignore](.gitignore) | Secrets, environments, caches, generated artifacts | Read before adding new artifacts |
 
@@ -59,7 +59,7 @@ Example: after changing refund eligibility, replace the old rule in the backend 
 
 ## 5. Keep tests in agent workspaces
 
-All future agent-written testing code, including permanent regression tests, exploratory checks, fixtures, and reusable helpers, belongs under the appropriate `agent_workspace`. This applies to checks of `script` functionality too: use the backend workspace. Do not create new tests in `backend/src/tests`.
+All future agent-written testing code, including permanent regression tests, exploratory checks, fixtures, and reusable helpers, belongs under the appropriate `agent_workspace`. This applies to checks of `script` functionality too: use the backend workspace. Do not create new tests in `backend/tests`.
 
 Use `tests/unit`, `tests/integration`, `tests/smoke`, `fixtures`, and `helpers` as described in the workspace testing guides. Create directories when they first contain useful files. Store disposable outputs under `artifacts`, which Git ignores. Keep reusable tests, helpers, and sanitized fixtures visible to Git.
 

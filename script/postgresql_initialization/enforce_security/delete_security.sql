@@ -1,4 +1,4 @@
--- Remove all row policies on the 12 project tables, including policies for other roles.
+-- Remove all row policies on the 13 project tables, including policies for other roles.
 DO $security_reset$ -- Start the policy cleanup block.
 DECLARE -- Declare the policy iterator.
     policy_row record; -- Hold one policy and its table.
@@ -7,7 +7,8 @@ BEGIN -- Begin policy cleanup.
         SELECT schemaname, tablename, policyname -- Read the policy address.
         FROM pg_catalog.pg_policies -- Read current database policies.
         WHERE schemaname = 'public' -- Limit cleanup to the project schema.
-          AND tablename = ANY (ARRAY[ -- Limit cleanup to the 12 project tables.
+          AND tablename = ANY (ARRAY[ -- Limit cleanup to the 13 project tables.
+              'customer_address', -- Include private saved addresses.
               'account', 'store', 'customer', 'seller', 'order', 'item', -- List account and order tables.
               'order_item_pair', 'complaint', 'complaint_refund', -- List order items and complaints.
               'complaint_delivery', 'complaint_others', 'refund_transaction' -- List remaining project tables.
@@ -21,6 +22,7 @@ $security_reset$; -- Execute the policy cleanup block.
 ALTER TABLE public.account DISABLE ROW LEVEL SECURITY; -- Disable account row security.
 ALTER TABLE public.store DISABLE ROW LEVEL SECURITY; -- Disable store row security.
 ALTER TABLE public.customer DISABLE ROW LEVEL SECURITY; -- Disable customer row security.
+ALTER TABLE public.customer_address DISABLE ROW LEVEL SECURITY; -- Disable saved-address row security.
 ALTER TABLE public.seller DISABLE ROW LEVEL SECURITY; -- Disable seller row security.
 ALTER TABLE public."order" DISABLE ROW LEVEL SECURITY; -- Disable order row security.
 ALTER TABLE public.item DISABLE ROW LEVEL SECURITY; -- Disable item row security.
@@ -49,7 +51,8 @@ BEGIN -- Begin role cleanup.
             FROM pg_catalog.pg_class AS c -- Read database relations.
             JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace -- Read each relation's schema.
             WHERE n.nspname = 'public' -- Limit cleanup to the project schema.
-              AND c.relname = ANY (ARRAY[ -- Limit cleanup to the 12 project tables.
+              AND c.relname = ANY (ARRAY[ -- Limit cleanup to the 13 project tables.
+                  'customer_address', -- Include saved-address column grants.
                   'account', 'store', 'customer', 'seller', 'order', 'item', -- List account and order tables.
                   'order_item_pair', 'complaint', 'complaint_refund', -- List order items and complaints.
                   'complaint_delivery', 'complaint_others', 'refund_transaction' -- List remaining project tables.

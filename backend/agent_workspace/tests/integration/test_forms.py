@@ -7,10 +7,10 @@ from typing import Any  # Type synthetic API and account fixtures.
 import os  # Read only the disposable test signing secret.
 import jwt  # Produce controlled invalid credentials.
 import pytest  # Parametrize authentication and policy scenarios.
-from database.connection import connect_database  # Inspect committed test results.
-from services.authentication import login, signup  # Exercise production account services.
-from services.errors import ServiceError  # Compare protected policy outcomes.
-from services.refunds import approve_customer_refund_complaint, request_customer_refund  # Exercise shared transactions directly too.
+from traditional_database.connection import connect_database  # Inspect committed test results.
+from traditional_services.authentication import login, signup  # Exercise production account services.
+from traditional_services.errors import ServiceError  # Compare protected policy outcomes.
+from traditional_services.refunds import approve_customer_refund_complaint, request_customer_refund  # Exercise shared transactions directly too.
 
 pytestmark = pytest.mark.integration  # Require the disposable loopback database.
 
@@ -29,7 +29,7 @@ def test_signup_and_login_contract(client: Any) -> None:  # Verify registration,
     assert token.status_code == 200 and token.json()["expires_in"] == 3600  # Preserve the default one-hour lifetime.
     with connect_database() as connection:  # Verify hashing and wallet initialization.
         row: Any = connection.execute("SELECT a.password_hash, c.wallet_balance_vnd FROM public.account a JOIN public.customer c ON c.customer_id = a.account_id").fetchone()  # Read only synthetic account data.
-    assert row["password_hash"].startswith("$argon2") and row["wallet_balance_vnd"] == 0  # Require Argon2 and a zero wallet.
+    assert row["password_hash"].startswith("$argon2") and row["wallet_balance_vnd"] == Decimal("10000000.00")  # Require Argon2 and the agreed new-account balance.
     duplicate: Any = client.post("/api/auth/signup", json={"name": "Duplicate", "email": "mixedcase@example.com", "password": "synthetic-test-password", "role": "customer"})  # Repeat registration.
     assert duplicate.status_code == 409  # Reject duplicate normalized email.
 
@@ -40,6 +40,25 @@ def test_seller_registration_creates_new_store(client: Any) -> None:  # Verify c
     with connect_database() as connection:  # Check the committed relationship.
         row: Any = connection.execute("SELECT store_id FROM public.seller WHERE seller_id = %s", (response.json()["account_id"],)).fetchone()  # Verify actual store-based ownership.
     assert row["store_id"] == response.json()["store_id"]  # Link the seller to its new store.
+
+
+@pytest.mark.parametrize("role,email", [("customer", "customer18@market-demo.local"), ("seller", "seller205@market-demo.local")])  # Cover both traditional portals and compatibility login.
+def test_seed_email_login_requires_real_password_hash(client: Any, role: str, email: str) -> None:  # Support existing seed identifiers while rejecting plaintext credentials.
+    details: dict[str, Any] = {"name": "Synthetic account", "email": email, "password": "synthetic-test-password", "role": role}  # Use disposable credentials only.
+    if role == "seller":  # Provision the required store through the existing aggregate service.
+        details["store_name"] = "Synthetic store"  # Avoid claiming an existing seller's store.
+    account: Any = signup(**details)  # Simulate explicit preparation of an existing seeded account with Argon2.
+    body: dict[str, str] = {"email": email.upper(), "password": "synthetic-test-password"}  # Exercise case-insensitive login.
+    for path in ("/api/auth/login", f"/api/auth/{role}/login"):  # Both public routes share LoginRequest.
+        response: Any = client.post(path, json=body)  # Verify actual validation, hashing, and signed-token issuance.
+        assert response.status_code == 200 and response.json()["account"]["account_id"] == account.account_id  # Restore the existing identity.
+        assert "password_hash" not in response.text  # Never return stored credentials.
+    other_role: str = "seller" if role == "customer" else "customer"  # Select the incorrect traditional portal.
+    assert client.post(f"/api/auth/{other_role}/login", json=body).status_code == 403  # Keep role checks after password verification.
+    assert client.post(f"/api/auth/{role}/login", json={**body, "password": "incorrect-test-password"}).status_code == 401  # Keep invalid-password rejection.
+    with connect_database() as connection:  # Simulate an unprepared canonical seed row in the disposable database.
+        connection.execute("UPDATE public.account SET password_hash = %s WHERE account_id = %s", (body["password"], account.account_id))  # Never permit plaintext compatibility fallback.
+    assert client.post(f"/api/auth/{role}/login", json=body).status_code == 401  # Require an explicit Argon2 preparation step.
 
 
 @pytest.mark.parametrize("extra", [{"user_id": 9}, {"store_id": 9}, {"wallet_balance_vnd": "100"}])  # Reject public attempts to supply trusted fields.
@@ -83,7 +102,7 @@ def test_complete_form_flow(client: Any, accounts: dict[str, Any]) -> None:  # E
     assert request.json()["status"] == "pending" and request.json()["order_status"] == "delivered_complaint"  # Separate both status contracts.
     body: dict[str, int] = {"complaint_id": request.json()["complaint_id"]}  # Use the newly created complaint.
     approved: Any = client.post("/api/approve_customer_refund_complaint", headers=authorization("seller@example.com"), json=body)  # Approve through the owning seller's form.
-    assert approved.status_code == 200 and approved.json()["wallet_balance_vnd"] == "123.45"  # Credit the wallet exactly once.
+    assert approved.status_code == 200 and approved.json()["wallet_balance_vnd"] == "10000123.45"  # Credit the wallet exactly once.
     repeated: Any = client.post("/api/approve_customer_refund_complaint", headers=authorization("seller@example.com"), json=body)  # Retry the same approval.
     assert repeated.status_code == 409  # Reject a repeated credit.
     duplicate: Any = client.post("/api/request_customer_refund", headers=authorization("customer@example.com"), json={"order_id": accounts["order_id"], "description": "Repeat"})  # Retry a completed order refund.
@@ -139,7 +158,7 @@ def test_concurrent_requests_and_approvals(accounts: dict[str, Any]) -> None:  #
     assert sum(isinstance(result, dict) for result in approvals) == 1 and 409 in approvals  # Credit only once.
     with connect_database() as connection:  # Verify the actual final wallet balance.
         balance: Decimal = connection.execute("SELECT wallet_balance_vnd FROM public.customer WHERE customer_id = %s", (accounts["customer"].account_id,)).fetchone()["wallet_balance_vnd"]  # Read committed money.
-    assert balance == Decimal("123.45")  # Prove exact-once protected credit under concurrency.
+    assert balance == Decimal("10000123.45")  # Prove exact-once protected credit under concurrency.
 
 
 def test_unavailable_wallet_rolls_back_approval(accounts: dict[str, Any]) -> None:  # Respect the current schema's nullable legacy wallet balance.

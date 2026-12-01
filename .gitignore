@@ -1,4 +1,5 @@
 .venv/
+.venv-langhost/
 .env
 .env.*
 !.env.example
@@ -21,7 +22,13 @@ src/graphs/_internal/tests_local/
 unimportant_resources_not_for_pushing_to_github/
 /backend/agent_workspace/artifacts/
 /frontend/agent_workspace/artifacts/
-/backend/src/*.egg-info/
-/backend/src/build/
-/backend/src/dist/
+/backend/*.egg-info/
+/backend/build/
+/backend/dist/
 .langgraph_api/
+
+# Independent backend package build and test outputs.
+*.egg-info/
+/backend/*/build/
+/backend/*/dist/
+/backend/*/agent_workspace/artifacts/

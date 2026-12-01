@@ -20,8 +20,8 @@ def database() -> Iterator[None]:  # Reset only the disposable test database.
         pytest.skip("Run helpers/run_database_checks.py for disposable-database tests.")  # Never infer a database from local settings.
     assert expected.startswith("project_a_test_") and os.environ.get("POSTGRES_DB") == expected  # Refuse any unmarked database.
     assert os.environ.get("POSTGRES_HOST") == "127.0.0.1"  # Restrict test writes to the helper's loopback cluster.
-    from database.connection import close_database_pools, connect_database  # Import only after isolation has been checked.
-    from api.app import close_resources  # Close feature pools before resetting schemas.
+    from traditional_database.connection import close_database_pools, connect_database  # Import only after isolation has been checked.
+    from app import close_resources  # Close feature pools before resetting schemas.
     close_resources()  # Release state from any earlier test.
     root: Path = Path(__file__).resolve().parents[3]  # Locate canonical schema sources.
     with connect_database() as connection:  # Reset schemas atomically within this disposable database.
@@ -35,19 +35,19 @@ def database() -> Iterator[None]:  # Reset only the disposable test database.
 @pytest.fixture  # Provide a real API client without a network server.
 def client(database: None) -> Iterator[Any]:  # Use the same application mounted by Agent Server.
     from fastapi.testclient import TestClient  # Exercise FastAPI request validation and authentication.
-    from api.app import app  # Keep form tests independent of agent construction.
+    from app import app  # Keep form tests independent of agent construction.
     with TestClient(app) as application_client:  # Run the real startup and shutdown hooks.
         yield application_client  # Expose the authenticated form API to tests.
 
 
 @pytest.fixture  # Create two customers and two independent stores.
 def accounts(database: None) -> dict[str, Any]:  # Keep all user data synthetic.
-    from services.authentication import signup  # Use the actual atomic registration service.
+    from traditional_services.authentication import signup  # Use the actual atomic registration service.
     customer: Any = signup(name="Customer", email="customer@example.com", password="synthetic-test-password", role="customer")  # Create the owning customer.
     other: Any = signup(name="Other", email="other@example.com", password="synthetic-test-password", role="customer")  # Create an unrelated customer.
     seller: Any = signup(name="Seller", email="seller@example.com", password="synthetic-test-password", role="seller", store_name="Test store")  # Create the owning seller and store.
     outsider: Any = signup(name="Outsider", email="outsider@example.com", password="synthetic-test-password", role="seller", store_name="Other store")  # Create an unrelated seller.
-    from database.connection import connect_database  # Seed a minimal order for the shared refund example.
+    from traditional_database.connection import connect_database  # Seed a minimal order for the shared refund example.
     with connect_database() as connection:  # Insert the order in a committed transaction.
-        row: Any = connection.execute('INSERT INTO public."order" (customer_id, store_id, total_amount_vnd, status) VALUES (%s, %s, 123.45, \'delivered\') RETURNING order_id', (customer.account_id, seller.store_id)).fetchone()  # Use the actual store-based ownership schema.
+        row: Any = connection.execute('INSERT INTO public."order" (customer_id, store_id, receiver_name, receiver_phone, delivery_address, total_amount_vnd, status) VALUES (%s, %s, \'Test Customer\', \'0901234567\', \'Test delivery address\', 123.45, \'delivered\') RETURNING order_id', (customer.account_id, seller.store_id)).fetchone()  # Supply the canonical schema's required receiver fields.
     return {"customer": customer, "other": other, "seller": seller, "outsider": outsider, "order_id": row["order_id"]}  # Share only synthetic account identities.

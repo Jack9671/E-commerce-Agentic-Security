@@ -1,0 +1,68 @@
+services:
+  - type: web
+    name: project-a-langhost
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: CORS_CONFIG
+        sync: false
+      - key: REDIS_URI
+        fromService:
+          type: keyvalue
+          name: project-a-langhost-redis
+          property: connectionString
+      - key: DATABASE_URI
+        sync: false
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_DB
+        value: postgres
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: PGSSLMODE
+        value: require
+      - key: POSTGRES_CUSTOMER_READER_USER
+        sync: false
+      - key: POSTGRES_CUSTOMER_READER_PASSWORD
+        sync: false
+      - key: POSTGRES_SELLER_READER_USER
+        sync: false
+      - key: POSTGRES_SELLER_READER_PASSWORD
+        sync: false
+      - key: APP_RLS_SIGNING_KEY
+        sync: false
+      - key: APP_JWT_SECRET
+        generateValue: true
+      - key: APP_ACCESS_TOKEN_MINUTES
+        value: "60"
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEOAPIFY_API_KEY
+        sync: false
+      - key: LANGSMITH_TRACING
+        value: "false"
+      - key: LG_RUNTIME_PG_AUTO_MIGRATE
+        value: "false"
+      - key: PG_POOL_SIZE
+        value: "5"
+      - key: PG_MAX_OVERFLOW
+        value: "0"
+      - key: N_JOBS_PER_WORKER
+        value: "1"
+  - type: keyvalue
+    name: project-a-langhost-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

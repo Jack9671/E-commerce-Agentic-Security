@@ -10,7 +10,7 @@ import pytest  # Parametrize whole-run and review scenarios.
 from langchain_core.messages import HumanMessage  # Exercise summarization with native messages.
 from langgraph.checkpoint.memory import InMemorySaver  # Resume real review interrupts without an external checkpoint database.
 from langgraph.types import Command  # Supply review decisions through the native graph protocol.
-from database.connection import connect_database  # Inspect actual budget and lease rows.
+from traditional_database.connection import connect_database  # Inspect actual budget and lease rows.
 from agent._internal.custom_middlewares.agent_action_budget.agent_concurrency.agent_concurrency import AgentConcurrencyLimitMiddleware  # Exercise whole-run admission and release.
 from agent._internal.custom_middlewares.agent_action_budget.token_budget.token_budget import TokenBudgetMiddleware, bind_budget_account, reset_budget_account  # Exercise real quota settlement.
 
@@ -20,8 +20,25 @@ from fake_model import FakeModel  # Substitute only model provider calls.
 pytestmark = pytest.mark.integration  # Require the isolated loopback database.
 
 
-def local_context(account: Any, review: bool = False) -> dict[str, Any]:  # Build explicit trusted local invocation context.
-    return {"user_id": account.account_id, "role": account.role, "longterm_memory_middleware_enabled": False, "human_in_the_loop_middleware_enabled": review, "agent_action_budget_middleware_enabled": True, "user_timezone": "UTC", "current_location_address": None}  # Keep every existing local context field explicit.
+
+@pytest.fixture(autouse=True)  # Keep mandatory memory enabled while substituting external providers.
+def isolated_memory(monkeypatch: Any) -> Any:  # Exercise the actual scheduler with a local store.
+    from functools import lru_cache  # Preserve the production cleanup interface.
+    from langgraph.store.memory import InMemoryStore  # Avoid embedding calls in budget and review tests.
+    from agent._internal.custom_middlewares.long_term_memory import long_term_memory as memory  # Patch dependencies rather than public runtime flags.
+    @lru_cache(maxsize=1)  # Match the real lazy store contract.
+    def store() -> InMemoryStore:  # Return the fixture-owned memory store.
+        return InMemoryStore()  # Keep synthetic reflection state local.
+    memory.close_long_term_memory_executor()  # End earlier jobs before replacing dependencies.
+    monkeypatch.setattr(memory, "get_long_term_memory_store", store)  # Preserve mandatory memory hooks.
+    monkeypatch.setattr(memory, "_reflect_long_term_memory", lambda payload: None)  # Replace only provider-dependent extraction.
+    monkeypatch.setattr(memory, "REFLECTION_DELAY_SECONDS", 0.01)  # Keep graceful-drain checks fast.
+    yield  # Execute the production graph behavior.
+    memory.close_long_term_memory_executor()  # Drain while the fixture's store is still installed.
+
+
+def local_context(account: Any) -> dict[str, Any]:  # Build explicit trusted local invocation context.
+    return {"user_id": account.account_id, "role": account.role, "user_timezone": "UTC", "current_location_address": None}  # Keep every existing local context field explicit.
 
 
 def lease_count() -> int:  # Inspect committed admission state.
@@ -67,6 +84,26 @@ async def test_summary_accounting_sync_and_async(database: None) -> None:  # Cha
     assert row == {"used_tokens": 4, "reserved_tokens": 0}  # Charge actual usage and release unused reservations.
 
 
+async def test_summary_retains_display_history_and_measurements(accounts: dict[str, Any], monkeypatch: Any) -> None:  # Keep model compaction independent of the chat transcript.
+    from langchain.agents import create_agent  # Exercise the framework's actual summarization node.
+    from agent._internal.observability import ObservabilityMiddleware, ObservedSummarizationMiddleware, comparison_summarizer  # Use the shared instrumentation path.
+    from agent._internal.schema.my_agent_state import MyAgentState  # Keep private history and diagnostic reducers enabled.
+    from agent._internal.custom_middlewares.user_context_engineer.user_context_engineer import UserContextEngineer  # Prepare the final system context.
+    import agent._internal.model as models  # Replace provider selection only.
+    fake: FakeModel = FakeModel()  # Supply known usage for the summary and answer.
+    monkeypatch.setattr(models, "get_answer_model", lambda mode="off": fake)  # Avoid external providers.
+    summarizer: Any = ObservedSummarizationMiddleware(model=fake, trigger=("tokens", 200), keep=("messages", 1), summarizer=comparison_summarizer(fake))  # Trigger compaction with a small synthetic history.
+    graph: Any = create_agent(model=fake, state_schema=MyAgentState, middleware=[ObservabilityMiddleware(secure=False), summarizer, UserContextEngineer()], checkpointer=InMemorySaver())  # Keep unrelated tools outside this focused check.
+    messages: list[HumanMessage] = [HumanMessage(content=f"Fact {index}: " + "example " * 100, id=f"history-{index}") for index in range(10)]  # Produce enough input for an actual summary.
+    configuration: dict[str, Any] = {"configurable": {"thread_id": "summary-history"}}  # Inspect private channels through their checkpoint rather than public graph output.
+    result: Any = await graph.ainvoke({"messages": messages}, config=configuration, context=local_context(accounts["customer"]))  # Execute the asynchronous compaction and answer nodes.
+    saved: Any = (await graph.aget_state(configuration)).values  # PrivateStateAttr intentionally omits these fields from normal graph output.
+    assert len(result["messages"]) < len(messages)  # Compact the model's next input.
+    assert all(any(record["content"] == message.content for record in saved["display_history"]) for message in messages)  # Retain every original user message in the interface history.
+    assert saved["diagnostics"]["summary_calls"] == saved["diagnostics"]["model_calls"] == 1  # Preserve both measurements across separate graph tasks.
+    assert [call["phase"] for call in saved["diagnostics"]["calls"]] == ["summarization", "answer"]  # Keep answering and summary usage distinct.
+
+
 async def test_cancelled_model_releases_tokens(database: None) -> None:  # Avoid holding unused quota after cancellation.
     budget: TokenBudgetMiddleware = TokenBudgetMiddleware()  # Use the real asynchronous meter.
     entered: asyncio.Event = asyncio.Event()  # Cancel after the reservation commits.
@@ -91,7 +128,7 @@ async def test_native_review_resume(accounts: dict[str, Any], monkeypatch: Any, 
     monkeypatch.setattr(model_module, "get_answer_model", lambda mode="off": fake)  # Preserve the user-context model-selection path.
     monkeypatch.setattr(secure_module, "llm", fake)  # Use the same fake for summarization.
     graph: Any = secure_module._build_secure_graph(secure_module._action_budget).builder.compile(checkpointer=InMemorySaver())  # Checkpoint a normal native compiled graph.
-    context: dict[str, Any] = local_context(accounts["customer"], True)  # Opt into human review explicitly.
+    context: dict[str, Any] = local_context(accounts["customer"])  # Opt into human review explicitly.
     configuration: dict[str, Any] = {"configurable": {"thread_id": "review-thread"}}  # Reuse one durable conversation for resume.
     scope: Any = bind_budget_account(accounts["customer"].account_id, True)  # Bind summary accounting around both invocations.
     try:  # Release lease and account scopes even if review validation fails.
@@ -103,7 +140,7 @@ async def test_native_review_resume(accounts: dict[str, Any], monkeypatch: Any, 
             target: int = accounts["order_id"]  # Keep valid edits on the owned order.
             if decision == "edit_unowned":  # Try switching the reviewed action to another customer's order.
                 with connect_database() as connection:  # Create an unrelated synthetic target.
-                    target = connection.execute('INSERT INTO public."order" (customer_id, store_id, total_amount_vnd) VALUES (%s, %s, 100) RETURNING order_id', (accounts["other"].account_id, accounts["seller"].store_id)).fetchone()["order_id"]  # Use a real unowned order.
+                    target = connection.execute('INSERT INTO public."order" (customer_id, store_id, receiver_name, receiver_phone, delivery_address, total_amount_vnd) VALUES (%s, %s, \'Other Customer\', \'0901234567\', \'Test delivery address\', 100) RETURNING order_id', (accounts["other"].account_id, accounts["seller"].store_id)).fetchone()["order_id"]  # Use a real unowned order with required receiver fields.
             answer["edited_action"] = {"name": "request_customer_refund", "args": {"order_id": target, "description": "Reviewer edited description"}}  # Keep the action name fixed.
         if decision == "reject":  # Return a reviewer rejection message to the model.
             answer["message"] = "Do not submit this refund."  # Explicitly reject the proposed write.

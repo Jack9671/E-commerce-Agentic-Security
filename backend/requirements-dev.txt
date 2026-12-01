@@ -1,0 +1,7 @@
+pytest>=8,<10
+pytest-asyncio>=0.24,<2
+httpx>=0.28,<1
+build>=1.2,<2
+wheel>=0.45
+PyYAML>=6,<7
+jsonschema>=4,<5

@@ -10,7 +10,7 @@ from langgraph.store.memory import InMemoryStore  # Avoid PostgreSQL and provide
 
 
 def test_shutdown_drains_pending_memory(monkeypatch: Any) -> None:  # Finish delayed jobs before stores close.
-    from api.app import app  # Use the deployed custom application's lifecycle.
+    from app import app  # Use the deployed custom application's lifecycle.
     from agent._internal.custom_middlewares.long_term_memory import long_term_memory as memory  # Use production scheduling and executor shutdown.
     monkeypatch.setenv("APP_JWT_SECRET", secrets.token_urlsafe(48))  # Isolate startup from local credentials.
     completed: list[int] = []  # Observe only synthetic account identifiers.
@@ -24,7 +24,7 @@ def test_shutdown_drains_pending_memory(monkeypatch: Any) -> None:  # Finish del
     monkeypatch.setattr(memory, "_reflect_long_term_memory", reflect)  # Avoid external extraction and embedding calls.
     monkeypatch.setattr(memory, "get_config", lambda: {"configurable": {"thread_id": "logout-thread"}})  # Supply a deterministic conversation identifier.
     monkeypatch.setattr(memory, "REFLECTION_DELAY_SECONDS", 0.1)  # Keep the test fast while retaining delayed execution.
-    runtime: Any = SimpleNamespace(context={"user_id": 101, "longterm_memory_middleware_enabled": True})  # Represent already accepted authenticated work.
+    runtime: Any = SimpleNamespace(context={"user_id": 101})  # Represent already accepted authenticated work.
     with TestClient(app) as client:  # Start the production application lifespan.
         assert client.get("/api/health").status_code == 200  # Open a normal client request.
         memory.LongTermMemoryMiddleware(enabled=True, redact_pii=True).after_agent({"messages": [HumanMessage(content="A completed turn")]}, runtime)  # Queue memory through the production hook.

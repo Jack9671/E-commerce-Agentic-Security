@@ -1,0 +1,9 @@
+python-dotenv
+pydantic
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+PyJWT>=2.10,<3
+pwdlib[argon2]>=0.2,<1
+email-validator>=2.2,<3
+psycopg[binary]
+psycopg_pool>=3.2,<4

@@ -23,8 +23,12 @@ class FakeModel(BaseChatModel):  # Provide deterministic answers without externa
         text: str = str(messages[last_human].content) if last_human >= 0 else ""  # Read the synthetic instruction.
         if text == "Remember this completed turn":  # Exercise disconnect while accepted work is still executing.
             time.sleep(0.3)  # Run inside the chat model's existing worker thread.
+        if text == "Slow response":  # Let browser checks stop or detach from accepted work.
+            time.sleep(2)  # Remain well inside the bounded test deadline.
         tools: list[ToolMessage] = [message for message in messages[last_human + 1:] if isinstance(message, ToolMessage)]  # Inspect tool results from this turn only.
         calls: list[dict[str, Any]] = []  # Answer normally unless this scenario requests an action.
+        if text.startswith("search documents ") and not tools:  # Exercise the real role-aware retrieval tool.
+            calls = [{"name": "search_uploaded_document", "args": {"query": text.removeprefix("search documents ")}, "id": f"search-{len(messages)}"}]  # Keep document visibility enforcement in production code.
         if text.startswith(("refund ", "approve ")):  # Script the existing two skill flows.
             approve: bool = text.startswith("approve ")  # Choose the seller or customer skill.
             if not tools:  # First disclose the relevant skill by reading its instructions.
@@ -35,5 +39,8 @@ class FakeModel(BaseChatModel):  # Provide deterministic answers without externa
                 name: str = "approve_customer_refund_complaint" if approve else "request_customer_refund"  # Preserve actual production tool names.
                 arguments: dict[str, Any] = {"complaint_id": identifier} if approve else {"order_id": identifier, "description": "Damaged test item"}  # Exclude actor identity from model arguments.
                 calls = [{"name": name, "args": arguments, "id": f"call-{len(messages)}"}]  # Exercise review and shared service policies.
-        response: AIMessage = AIMessage(content="Completed test response." if not calls else "", tool_calls=calls, usage_metadata={"input_tokens": 1, "output_tokens": 1, "total_tokens": 2})  # Supply known usage for real accounting checks.
+        answer: str = str(tools[-1].content) if tools and text.startswith("search documents ") else "Completed test response."  # Keep source citations visible in deterministic browser checks.
+        if text == "Long response":  # Exercise wrapping and scrolling through the real native stream.
+            answer = "A styling idea for everyday comfort. " * 90 + "\n\n" + "LongReference" * 35 + "\n\n```text\n" + "Wide code sample " * 30 + "\n```"  # Include ordinary prose, an unbroken reference, and a wide code block.
+        response: AIMessage = AIMessage(content=answer if not calls else "", tool_calls=calls, usage_metadata={"input_tokens": 1, "output_tokens": 1, "total_tokens": 2})  # Supply known usage for real accounting checks.
         return ChatResult(generations=[ChatGeneration(message=response)])  # Return a native chat-model result.

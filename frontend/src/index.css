@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --canvas: #faf9f6;
+  --surface: #ffffff;
+  --surface-soft: #f4f1eb;
+  --surface-muted: #e7e2d7;
+  --ink: #30271f;
+  --brand-ink: #76422d;
+  --muted: #786c60;
+  --accent: #a62626;
+  --accent-button: #a62626;
+  --accent-soft: #f7e9e5;
+  --border: #e3ded5;
+  --border-strong: #c7bfb2;
+  --danger: #a62626;
+  --danger-surface: #fff0ed;
+  --success: #426344;
+  --success-surface: #edf5ec;
+  --info: #254a87;
+  --info-surface: #edf2fa;
+  --site-header-height: 69px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #171614;
+  --surface: #211f1c;
+  --surface-soft: #292621;
+  --surface-muted: #37322b;
+  --ink: #f3ece1;
+  --brand-ink: #e2bea4;
+  --muted: #baad9e;
+  --accent: #efaaa0;
+  --accent-button: #a62626;
+  --accent-soft: #3b2523;
+  --border: #3c3730;
+  --border-strong: #665b4f;
+  --danger: #ffb1a7;
+  --danger-surface: #3b2321;
+  --success: #b0d1a3;
+  --success-surface: #233022;
+  --info: #b0c9f0;
+  --info-surface: #222c3c;
+}
+
+html, body, #root { min-height: 100%; }
+body { background: var(--canvas); color: var(--ink); }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:disabled { cursor: not-allowed; }
+[data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { color: var(--ink); }
+.site-theme-toggle { border: 1px solid var(--border); border-radius: 50%; width: 34px; height: 34px; color: var(--brand-ink); background: var(--surface); display: inline-flex; justify-content: center; align-items: center; cursor: pointer; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+@keyframes popIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.2s ease;
+}
+
+.location-attribution { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; text-align: inherit; }
+.ov-composer-area .location-attribution { justify-content: center; }
+.location-attribution a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; }
+.location-attribution a:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 3px; }
