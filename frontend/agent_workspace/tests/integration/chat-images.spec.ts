@@ -7,6 +7,14 @@ const image: string = fileURLToPath(
 ); // Reuse one public red square.
 const bytes: Buffer = readFileSync(image); // Keep private images out of tests.
 
+async function dropImage(page: Page, name: string = "red-square.png", type: string = "image/png"): Promise<void> { // Exercise the retained attachment path.
+  await page.locator(".ov-composer").evaluate((element, file): void => { // Dispatch a browser file drop.
+    const transfer: DataTransfer = new DataTransfer(); // Carry synthetic fixture bytes.
+    transfer.items.add(new File([Uint8Array.from(atob(file.base64), (character): number => character.charCodeAt(0))], file.name, { type: file.type })); // Preserve the requested media type.
+    element.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true })); // Use the application's actual handler.
+  }, { base64: bytes.toString("base64"), name, type }); // Never upload private image data.
+} // End synthetic drop helper.
+
 async function login(page: Page): Promise<void> {
   // Use the real account dialog.
   await page.goto("/"); // Preserve the storefront during compact chat.
@@ -22,7 +30,7 @@ async function login(page: Page): Promise<void> {
   await dialog.locator('button[type="submit"]').click(); // Obtain a real backend token.
   await expect(dialog).toHaveCount(0, {timeout:30000}); // Wait for authentication.
   await expect(
-    page.getByRole("button", { name: "Attach Images", exact: true }),
+    page.getByRole("textbox", { name: "Message Optimaval" }),
   ).toBeVisible(); // Wait for the shared composer.
 } // End side login.
 
@@ -41,9 +49,11 @@ test("image prompts preserve drafts, saved images, and responsive full/compact v
     )
       submissions += 1;
   }); // Never retry uncertain writes.
-  const picker = page.getByLabel("Choose chat images"); // Use the accessible hidden picker.
   const composer = page.getByRole("textbox", { name: "Message Optimaval" }); // Reuse one shared text draft.
-  await picker.setInputFiles(image); // Attach one valid image.
+  await dropImage(page); // Attach through the retained drop interaction.
+  await expect(page.getByRole("button", { name: "Attach Images", exact: true })).toHaveCount(0); // Keep the removed button absent.
+  await expect(page.locator(".ov-composer")).not.toContainText(/4 images max|Images are saved|Shift\+Enter/); // Keep helper text out of the composer.
+  await expect(page.locator(".ov-composer-bottom .ov-small")).toHaveCount(0); // Remove the old Optimaval footer while retaining accessible field labels.
   await expect(
     page.getByRole("button", { name: "Remove red-square.png" }),
   ).toBeVisible(); // Show a removable preview.
@@ -106,11 +116,7 @@ test("image prompts preserve drafts, saved images, and responsive full/compact v
   await expect(
     page.getByRole("button", { name: "View attached image 1" }),
   ).toBeVisible(); // Show saved images in compact chat too.
-  await picker.setInputFiles({
-    name: "bad.gif",
-    mimeType: "image/gif",
-    buffer: bytes,
-  }); // Reject unsupported format locally.
+  await dropImage(page, "bad.gif", "image/gif"); // Reject unsupported format locally.
   await expect(
     page.getByRole("alert").filter({ hasText: "JPEG, PNG, or WebP" }),
   ).toBeVisible(); // Preserve the conversation.
@@ -176,7 +182,7 @@ test("image prompts preserve drafts, saved images, and responsive full/compact v
           .click();
       } // Use the real theme control.
       await expect(
-        page.getByRole("button", { name: "Attach Images", exact: true }),
+        page.getByRole("textbox", { name: "Message Optimaval" }),
       ).toBeInViewport(); // Keep attachments reachable.
       await page.screenshot({
         path: `agent_workspace/artifacts/images-compact-${viewport.width}-${theme}.png`,

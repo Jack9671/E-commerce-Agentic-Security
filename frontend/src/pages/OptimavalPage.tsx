@@ -253,7 +253,6 @@ function ChatContent({
     sending,
     setSending,
   } = useOptimaval(); // Transfer drafts and submission state between views.
-  const imagePicker = useRef<HTMLInputElement>(null); // Trigger the accessible image picker.
   const layout = useRef<HTMLDivElement>(null); // Measure the actual chat container rather than the viewport.
   const [available, setAvailable] = useState<number>(window.innerWidth); // Bound resizing to the rendered chat width.
   useEffect(() => {
@@ -843,18 +842,6 @@ function ChatContent({
             <label className="sr-only" htmlFor="optimaval-message">
               Message Optimaval
             </label>
-            <input
-              ref={imagePicker}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              hidden
-              aria-label="Choose chat images"
-              onChange={(event): void => {
-                void addImages(Array.from(event.target.files || []));
-                event.target.value = "";
-              }}
-            />
             {images.length > 0 && (
               <div className="ov-image-drafts">
                 {images.map(
@@ -907,30 +894,7 @@ function ChatContent({
                 }
               }}
             />
-            <div className="ov-attachment-controls">
-              <button
-                className="ov-button ov-button-quiet"
-                type="button"
-                disabled={locked || imagesPending || images.length >= 4}
-                onClick={(): void => imagePicker.current?.click()}
-              >
-                Attach Images
-              </button>
-              <small>4 images max / 5 MiB each / JPEG, PNG, WebP</small>
-            </div>
-            <p className="ov-image-disclosure">
-              Images are saved with this conversation and sent to the model
-              provider. The agent does not blur or redact information inside
-              images.
-            </p>
             <div className="ov-composer-bottom">
-              <span className="ov-small ov-muted">
-                Optimaval
-                <span className="ov-desktop-only">
-                  {" "}
-                  · Shift+Enter for a new line
-                </span>
-              </span>
               {chat.running ? (
                 <button
                   className="ov-send ov-stop"

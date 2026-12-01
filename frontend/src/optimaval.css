@@ -605,13 +605,10 @@
 }
 .ov-composer-bottom {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 10px;
   padding-top: 6px;
-}
-.ov-composer-bottom .ov-small {
-  font-size: 9px;
 }
 .ov-send {
   display: flex;
@@ -1784,21 +1781,6 @@
   object-fit: contain;
   margin: auto;
 }
-.ov-attachment-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.ov-attachment-controls small,
-.ov-image-disclosure {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-.ov-image-disclosure {
-  margin: 6px 0;
-}
 .ov-image-error {
   color: var(--ink);
   font-size: 13px;
@@ -1811,12 +1793,5 @@
   }
   .ov-image-drafts > div {
     width: 72px;
-  }
-  .ov-attachment-controls .ov-button {
-    padding: 7px 10px;
-  }
-  .ov-image-disclosure {
-    font-size: 10px;
-    margin: 4px 0;
   }
 }

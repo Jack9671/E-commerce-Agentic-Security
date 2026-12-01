@@ -1,5 +1,6 @@
 import { chromium } from "@playwright/test"; // Run only the explicitly authorized production smoke check.
 import { fileURLToPath } from "node:url"; // Resolve the synthetic fixture.
+import { readFileSync } from "node:fs"; // Read public synthetic pixels only.
 
 const origin = "https://e-commerce-agentic-security.vercel.app"; // Never select an arbitrary deployment.
 const browser = await chromium.launch({ channel: "chrome", headless: false }); // Use installed Chrome without changing its user profile.
@@ -12,8 +13,12 @@ try { // Close only this owned browser on every outcome.
   await dialog.getByPlaceholder("Enter your password").fill(process.env.IMAGE_SMOKE_PASSWORD); // Never print the credential.
   await dialog.locator('button[type="submit"]').click(); // Authenticate through the deployed API.
   await dialog.waitFor({ state: "hidden", timeout: 45000 }); // Account restoration includes real data reads.
-  const picker = page.getByLabel("Choose chat images"); // Require the deployed feature.
-  await picker.setInputFiles(fileURLToPath(new URL("../fixtures/red-square.png", import.meta.url))); // Use public synthetic pixels only.
+  await page.getByRole("textbox", { name: "Message Optimaval" }).waitFor({ state: "visible" }); // Require the deployed composer.
+  await page.locator(".ov-composer").evaluate((element, base64) => { // Use the retained drop interaction.
+    const transfer = new DataTransfer(); // Carry synthetic pixels only.
+    transfer.items.add(new File([Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))], "red-square.png", { type: "image/png" })); // Reuse the public fixture.
+    element.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true })); // Prepare one attachment.
+  }, readFileSync(fileURLToPath(new URL("../fixtures/red-square.png", import.meta.url))).toString("base64")); // Keep image bytes out of logs.
   let runs = 0; // Count new native submissions without retaining payloads.
   page.on("request", (request) => { if (request.method() === "POST" && /\/threads\/[^/]+\/runs\/stream$/.test(new URL(request.url()).pathname)) runs += 1; }); // Detect duplicate submissions.
   await page.getByRole("textbox", { name: "Message Optimaval" }).fill("What color and shape is centered on the white background? Answer in a short sentence."); // Ask a bounded visual question.

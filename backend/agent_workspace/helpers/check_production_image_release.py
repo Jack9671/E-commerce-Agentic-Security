@@ -37,7 +37,7 @@ def main() -> int:  # Verify the backend first, then wait for the matching front
                 chunks: list[str] = re.findall(r'OptimavalPage-[A-Za-z0-9_-]+\.js', entry)  # Inspect the deployed chat chunk.
                 for chunk in set(chunks):  # Avoid repeated reads of the same public file.
                     content: str = client.get(FRONTEND + "/assets/" + chunk).text  # Confirm the new feature is actually published.
-                    found = "Attach Images" in content and "Non Secure" not in content  # Do not test an older frontend against the new backend.
+                    found = "ov-image-drafts" in content and "Attach Images" not in content and "Non Secure" not in content  # Require the simplified image-capable composer.
                     if found:  # Stop polling after the intended UI becomes available.
                         break  # Preserve provider quota while waiting.
                 if found:  # Finish the outer scan too.
