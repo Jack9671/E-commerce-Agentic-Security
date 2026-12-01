@@ -26,6 +26,7 @@ unimportant_resources_not_for_pushing_to_github/
 /backend/build/
 /backend/dist/
 .langgraph_api/
+/frontend/debug.log
 
 # Independent backend package build and test outputs.
 *.egg-info/
