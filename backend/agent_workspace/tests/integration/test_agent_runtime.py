@@ -147,6 +147,11 @@ async def test_native_review_resume(accounts: dict[str, Any], monkeypatch: Any, 
         async with secure_module._action_budget.concurrency.arun(accounts["customer"].account_id, "review-thread"):  # Acquire a fresh lease for resume.
             completed: Any = await graph.ainvoke(Command(resume=answer), config=configuration, context=context)  # Resume the exact pending tool call.
         assert not completed.get("__interrupt__") and lease_count() == 0  # Complete without leaking a run slot.
+        saved: Any = (await graph.aget_state(configuration)).values  # Inspect actual checkpointed presentation after tool execution and review.
+        results: list[dict[str, Any]] = [record for record in saved["display_history"] if record["role"] == "tool"]  # Count completion cards separately from assistant requests.
+        identifiers: list[str] = [record["tool_call_id"] for record in results]  # Keep real repeated tool calls distinct.
+        assert results and len(identifiers) == len(set(identifiers))  # The graph lifecycle must not duplicate a result.
+        assert all(record["id"] == f"tool:{record['tool_call_id']}" for record in results)  # Message UUIDs must not change presentation identity.
     finally:  # End the trusted account scope.
         reset_budget_account(scope)  # Restore the previous summary context.
     with connect_database() as connection:  # Inspect actual committed business writes.

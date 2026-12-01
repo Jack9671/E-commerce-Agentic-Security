@@ -9,9 +9,10 @@ from langchain.agents.middleware.types import PrivateStateAttr  # Reject client-
 
 
 def merge_history(previous: list[dict[str, Any]], incoming: list[dict[str, Any]]) -> list[dict[str, Any]]:  # Retain messages when model context is summarized.
-    records: dict[str, dict[str, Any]] = {item["id"]: item for item in previous}  # Keep stable insertion order.
-    for item in incoming:  # Apply final text and tool status by stable identifier.
-        records[item["id"]] = item  # Replays update rather than duplicate a record.
+    records: dict[str, dict[str, Any]] = {}  # Keep the first occurrence's insertion order.
+    for item in [*previous, *incoming]:  # Normalize older checkpoint duplicates and new updates together.
+        identity: str = f"tool:{item['tool_call_id']}" if item.get("role") == "tool" and item.get("tool_call_id") else item["id"]  # Distinct executions retain distinct tool-call IDs.
+        records[identity] = {**item, "id": identity}  # Replace the same result with its latest status without mutating checkpoint inputs.
     return list(records.values())  # Preserve the complete display transcript.
 
 

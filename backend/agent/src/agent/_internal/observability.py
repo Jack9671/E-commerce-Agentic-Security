@@ -104,7 +104,7 @@ def display_records(messages: list[Any], secure: bool) -> list[dict[str, Any]]: 
     for message in messages:  # Filter internal summaries and unsupported message types.
         if message.additional_kwargs.get("lc_source") == "summarization" or not isinstance(message, (HumanMessage, AIMessage, ToolMessage)):  # Never show generated summaries as user messages.
             continue  # Keep model compaction separate from the transcript.
-        identity: str = str(message.id or getattr(message, "tool_call_id", ""))  # Normal graph reducers assign message IDs.
+        identity: str = f"tool:{message.tool_call_id}" if isinstance(message, ToolMessage) else str(message.id or "")  # Tool identity must survive later framework message-ID assignment.
         if not identity:  # Do not add unstable duplicate history rows.
             continue  # The next checkpoint can supply the stable ID.
         content: str = message.content if isinstance(message.content, str) else "\n".join(str(block.get("text", "")) for block in message.content if isinstance(block, dict) and block.get("type") == "text")  # Render ordinary text blocks only.
