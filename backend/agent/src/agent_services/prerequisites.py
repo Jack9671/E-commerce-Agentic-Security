@@ -27,6 +27,15 @@ def validate_business_schema() -> None:  # Report missing prerequisites before a
             available.setdefault(row["table_name"], set()).add(row["column_name"])  # Keep schema metadata only.
         missing: list[str] = [f"{table}.{column}" for table, columns in REQUIRED.items() for column in sorted(columns - available.get(table, set()))]  # Detect retained older schemas.
         guards: set[str] = {row["indexname"] for row in connection.execute("SELECT indexname FROM pg_indexes WHERE schemaname='public'").fetchall()}  # Check canonical uniqueness guards.
-        missing.extend(name for name in ("idx_one_default_address_per_customer", "refund_transaction_order_id_key", "refund_transaction_complaint_refund_id_key") if name not in guards)  # Do not silently weaken concurrency protection.
+        if "idx_one_default_address_per_customer" not in guards:  # Preserve the existing default-address prerequisite.
+            missing.append("idx_one_default_address_per_customer")  # Report the unchanged address guard.
+        refund_guards: set[str] = {row["column_name"] for row in connection.execute(
+            "SELECT a.attname AS column_name FROM pg_index AS i "  # Inspect enforcement rather than deployment-specific names.
+            "JOIN pg_attribute AS a ON a.attrelid=i.indrelid AND a.attnum=i.indkey[0] "  # Resolve the actual indexed column.
+            "WHERE i.indrelid=to_regclass('public.refund_transaction') "  # Ignore similarly named indexes on other tables.
+            "AND i.indisunique AND i.indisvalid AND i.indisready AND i.indislive AND i.indimmediate "  # Require active immediate uniqueness.
+            "AND i.indnkeyatts=1 AND i.indpred IS NULL AND i.indexprs IS NULL"  # Reject composite, partial, and expression substitutes.
+        ).fetchall()}  # Included non-key columns do not weaken uniqueness.
+        missing.extend("refund_transaction." + column + " UNIQUE" for column in ("order_id", "complaint_refund_id") if column not in refund_guards)  # Keep both exact-once safeguards mandatory.
     if missing:  # Refuse to run against an incomplete business schema.
         raise ValueError("Business schema prerequisites are missing: " + ", ".join(missing) + ". Review the canonical SQL and deployment guide; no data was modified.")  # Expose metadata rather than credentials.
