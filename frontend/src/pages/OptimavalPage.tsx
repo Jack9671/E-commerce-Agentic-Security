@@ -680,6 +680,7 @@ function ChatContent({
                 <div
                   className={`ov-tool-result ${message.status === "error" || message.decision === "deny" ? "ov-tool-failed" : ""}`}
                   key={message.id}
+                  data-tool-call-id={message.tool_call_id}
                 >
                   <span aria-hidden="true">
                     {message.status === "error" || message.decision === "deny"

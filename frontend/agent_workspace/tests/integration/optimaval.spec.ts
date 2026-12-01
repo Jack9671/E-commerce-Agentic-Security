@@ -44,6 +44,9 @@ async function complete(page: Page): Promise<void> {
   await expect(
     page.getByRole("textbox", { name: "Message Optimaval" }),
   ).toHaveValue(""); // Require the accepted submission to finish before another write.
+  const toolIds: string[] = await page.locator(".ov-tool-result").evaluateAll((elements): string[] => elements.map((element): string => element.getAttribute("data-tool-call-id") || "")); // Inspect completed cards through execution identifiers.
+  expect(toolIds.every(Boolean)).toBe(true); // Every new completion retains its native tool-call ID.
+  expect(new Set(toolIds).size).toBe(toolIds.length); // Repeated rendering must not duplicate one tool execution.
 } // End completion check.
 
 test("chat, persisted history, diagnostics, review edits, and one wallet credit", async ({
@@ -120,7 +123,7 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
   expect(order).toBeTruthy();
   await send(customer, `refund ${order.order_id}`); // Reach mandatory human review.
   const review = customer.getByRole("region", { name: "Refund action review" }); // Bind controls to the actual pending interrupt.
-  await expect(review).toBeVisible();
+  await expect(review).toBeVisible({ timeout: 30000 }); // Allow the bounded native cold-start window before review.
   await expect(
     customer.getByRole("combobox", { name: "Thinking mode" }),
   ).toBeDisabled(); // Keep the interrupted run's settings fixed.
@@ -152,7 +155,7 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
   expect(complaint).toBeTruthy();
   await send(seller, `approve ${complaint.complaint_id}`); // Reach the second mandatory review.
   const approval = seller.getByRole("region", { name: "Refund action review" });
-  await expect(approval).toBeVisible(); // Pause before wallet credit.
+  await expect(approval).toBeVisible({ timeout: 30000 }); // Allow native cold startup, then pause before wallet credit.
   await approval.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(approval).toHaveCount(0);
   await complete(seller); // Approve exactly once.
@@ -162,6 +165,15 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
   expect((await refunds.json()).refunds).toHaveLength(1); // Require one refund transaction.
   await customer.goto(conversation);
   await complete(customer); // Recover the same account-owned conversation after the seller action.
+  await customer.screenshot({ path: "agent_workspace/artifacts/tool-history-full-light.png", fullPage: true }); // Inspect one completion per tool in the full workspace.
+  await customer.getByRole("button", { name: "Switch to dark theme", exact: true }).click(); // Verify the same cards in the dark palette.
+  await customer.screenshot({ path: "agent_workspace/artifacts/tool-history-full-dark.png", fullPage: true }); // Keep visual evidence ignored.
+  await customer.getByRole("link", { name: "Common Days Logo", exact: true }).click(); // Use in-app navigation to preserve the session-only selection.
+  await customer.getByRole("button", { name: "Open Optimaval chat", exact: true }).click(); // Inspect the compact renderer too.
+  await complete(customer); // Require the same unique completion identifiers after transfer.
+  await customer.screenshot({ path: "agent_workspace/artifacts/tool-history-compact-dark.png", fullPage: true }); // Inspect the side panel's completion cards.
+  await customer.goto(conversation); // Return to the existing wallet verification.
+  await complete(customer); // Retain the selected conversation without replaying work.
   await customer.getByRole("button", { name: "Account", exact: true }).click();
   await expect(customer.getByTestId("wallet-balance")).toContainText(
     "10.000.123,45 VND",

@@ -1,4 +1,5 @@
 import { imageContent, type ChatImage } from "../lib/chatImages"; // Preserve native multimodal message blocks.
+import { normalizeDisplayHistory } from "../lib/chatHistory"; // Hide duplicate tool results in older saved histories and live snapshots.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"; // Keep owned conversation state independent of storefront records.
 import type { Thread, ThreadState } from "@langchain/langgraph-sdk"; // Use native durable thread contracts.
 // Routing is controlled by the shared Optimaval session. // Preserve conversation identity in the URL.
@@ -205,7 +206,7 @@ export function useAgentChat(
         Array.isArray(state.tasks) ? state.tasks : saved.interrupts,
       ); // Prefer the current checkpoint; thread metadata can still contain the previous review.
       setThread(saved);
-      setHistory(state.values.display_history || legacyHistory(state.values));
+      setHistory(normalizeDisplayHistory(state.values.display_history || legacyHistory(state.values)));
       setInterrupts(actions); // Replace with server-confirmed history and reviews.
       setDiagnostics(state.values.diagnostics || null); // Older checkpoints can have no measurements.
       setPartial(""); // Replace temporary tokens with the complete saved answer.
@@ -244,7 +245,7 @@ export function useAgentChat(
               __interrupt__?: unknown;
             };
             if (values.display_history) {
-              setHistory(values.display_history);
+              setHistory(normalizeDisplayHistory(values.display_history));
               setPartial("");
             }
             if (values.diagnostics) setDiagnostics(values.diagnostics);

@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react"; // E
 import { afterEach, beforeEach, expect, test, vi } from "vitest"; // Replace only native transport and account lookup.
 import { useAgentChat } from "../../../src/hooks/useAgentChat"; // Verify the production checkpoint selection logic.
 import { setAccessToken } from "../../../src/lib/api"; // Keep the synthetic session identity stable.
+import type { DisplayMessage } from "../../../src/types/optimaval"; // Type saved tool presentation fixtures.
 
 const native = vi.hoisted(() => ({
   threads: { search: vi.fn(), get: vi.fn(), getState: vi.fn() },
@@ -21,6 +22,11 @@ const interrupt = {
     args: { order_id: 123, description: "Damaged item" },
   },
 }; // Reuse one minimal persisted approval.
+
+const duplicateHistory: DisplayMessage[] = [ // Model old immediate and later saved copies of one result.
+  { id: "call_one", role: "tool", tool_call_id: "call_one", name: "search_database", content: "" }, // Capture the result before native ID assignment.
+  { id: "framework_uuid", role: "tool", tool_call_id: "call_one", name: "search_database", content: "" }, // Capture the same result after native ID assignment.
+]; // Keep the fixture synthetic.
 
 beforeEach((): void => {
   // Model a thread metadata read that lags behind its checkpoint.
@@ -63,6 +69,31 @@ test("a pending checkpoint task keeps its exact approval identifier", async (): 
     "saved-review",
   ]); // Keep the exact resume key instead of dropping an unfinished action.
 }); // End pending-review protection.
+
+test("saved duplicate tool results display once on recovery", async (): Promise<void> => { // Repair old conversations on read without rewriting stored checkpoints.
+  native.threads.getState.mockResolvedValue({ values: { display_history: duplicateHistory }, tasks: [] }); // Return an old duplicated snapshot.
+  const { result } = renderHook(() => useAgentChat("saved-thread")); // Use the actual recovery path.
+  await waitFor(() => expect(result.current.loading).toBe(false)); // Wait for authoritative restoration.
+  expect(result.current.history).toHaveLength(1); // Show one completion card.
+  expect(result.current.history[0]?.id).toBe("tool:call_one"); // Match the corrected backend identity.
+}); // End saved history regression.
+
+test("streamed duplicate tool results display once before final recovery", async (): Promise<void> => { // Cover active streams separately from saved history.
+  native.threads.getState.mockResolvedValue({ values: { display_history: [] }, tasks: [] }); // Start with a clean conversation.
+  let finish!: () => void; // Hold the stream open after its values event.
+  const pending: Promise<void> = new Promise((resolve): void => { finish = resolve; }); // Observe live state before final reload.
+  native.runs.stream.mockImplementation(async function* (): AsyncGenerator<unknown> { // Replace only native transport.
+    yield { event: "values", data: { display_history: duplicateHistory } }; // Simulate an older server snapshot.
+    await pending; // Keep final recovery from hiding a stream-only regression.
+  }); // End deterministic stream.
+  const { result } = renderHook(() => useAgentChat("saved-thread")); // Use the production stream consumer.
+  await waitFor(() => expect(result.current.loading).toBe(false)); // Finish initial restoration.
+  let submitted!: Promise<boolean>; // Own the single pending submission.
+  act((): void => { submitted = result.current.send("Find an item", "secure", "off"); }); // Send exactly once.
+  await waitFor(() => expect(result.current.history).toHaveLength(1)); // Normalize the live snapshot immediately.
+  expect(result.current.history[0]?.id).toBe("tool:call_one"); // Preserve the tool-call identity.
+  await act(async (): Promise<void> => { finish(); await submitted; }); // Finish and release the stream.
+}); // End live history regression.
 
 test("location preparation keeps the draft submission single and respects revocation", async (): Promise<void> => { // Guard the async location gap before native execution.
   native.threads.getState.mockResolvedValue({ values: { display_history: [] }, tasks: [] }); // Restore an ordinary conversation.
