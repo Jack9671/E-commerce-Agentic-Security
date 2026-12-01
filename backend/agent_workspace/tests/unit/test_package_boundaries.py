@@ -46,7 +46,7 @@ def test_native_configuration_is_valid(configuration: str, dependencies: list[st
     from langgraph_cli.config import validate_config_file  # Keep published configuration requirements under regression coverage.
     result = validate_config_file(BACKEND / configuration)  # Read only paths and configuration without importing provider clients.
     assert result["dependencies"] == dependencies  # Resolve only each configuration's explicit team dependencies.
-    assert set(result["graphs"]) == {"agent_with_security_control", "agent_without_security_control"}  # Preserve existing native graph identifiers.
+    assert set(result["graphs"]) == {"agent_with_security_control"}  # Preserve existing native graph identifiers.
 
 
 def test_composed_lifespans_run_once(monkeypatch: pytest.MonkeyPatch) -> None:  # Avoid duplicate resource ownership when registering routes.

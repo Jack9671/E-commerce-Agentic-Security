@@ -58,7 +58,7 @@ def test_deployment_image(accounts: dict[str, Any]) -> None:  # Verify the unmod
             seller: dict[str, str] = headers["seller"]  # Use the owning seller below.
             assert client.get("/api/auth/me", headers=customer).json()["wallet_balance_vnd"] == "10000000.00"  # Verify decimal serialization inside Linux.
             assistants: httpx.Response = client.post("/assistants/search", headers=customer, json={})  # Inspect real production graph registrations.
-            assert assistants.status_code == 200 and len(assistants.json()) == 2  # Preserve both variants.
+            assert assistants.status_code == 200 and len(assistants.json()) == 1  # Preserve both variants.
             for assistant in assistants.json():  # Compile production graphs without executing model calls.
                 assert client.get(f"/assistants/{assistant['assistant_id']}/schemas", headers=customer).status_code == 200  # Verify installed skills, resource packaging, and inspection factories.
             item: httpx.Response = client.post("/api/seller/items", headers=seller, json={"name": "Cotton Tee Container", "current_price_vnd": "100000.00", "stock_quantity": 2})  # Create real inventory through the image.

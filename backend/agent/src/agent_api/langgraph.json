@@ -1,10 +1,11 @@
 {
   "$schema": "https://langgra.ph/schema.json",
   "python_version": "3.11",
-  "dependencies": ["."],
+  "dependencies": [
+    "."
+  ],
   "graphs": {
-    "agent_with_security_control": "agent.server:secure_agent",
-    "agent_without_security_control": "agent.server:comparison_agent"
+    "agent_with_security_control": "agent.server:secure_agent"
   },
   "auth": {
     "path": "./agent_auth.py:auth",

@@ -20,7 +20,8 @@ class FakeModel(BaseChatModel):  # Provide deterministic answers without externa
 
     def _generate(self, messages: list[BaseMessage], stop: list[str] | None = None, run_manager: Any = None, **kwargs: Any) -> ChatResult:  # Execute a tiny repeatable refund scenario.
         last_human: int = max((index for index, message in enumerate(messages) if isinstance(message, HumanMessage)), default=-1)  # Find the current turn.
-        text: str = str(messages[last_human].content) if last_human >= 0 else ""  # Read the synthetic instruction.
+        content: Any = messages[last_human].content if last_human >= 0 else ""  # Inspect actual native multimodal input.
+        text: str = "\n".join(block.get("text", "") for block in content if isinstance(block, dict) and block.get("type") == "text") if isinstance(content, list) else str(content)  # Read the synthetic instruction.
         if text == "Remember this completed turn":  # Exercise disconnect while accepted work is still executing.
             time.sleep(0.3)  # Run inside the chat model's existing worker thread.
         if text == "Slow response":  # Let browser checks stop or detach from accepted work.
@@ -40,6 +41,9 @@ class FakeModel(BaseChatModel):  # Provide deterministic answers without externa
                 arguments: dict[str, Any] = {"complaint_id": identifier} if approve else {"order_id": identifier, "description": "Damaged test item"}  # Exclude actor identity from model arguments.
                 calls = [{"name": name, "args": arguments, "id": f"call-{len(messages)}"}]  # Exercise review and shared service policies.
         answer: str = str(tools[-1].content) if tools and text.startswith("search documents ") else "Completed test response."  # Keep source citations visible in deterministic browser checks.
+        if isinstance(content, list) and not calls and not tools:  # Verify image data survives Secure stream and redaction.
+            from agent._internal.images import image_attachments  # Decode real fixtures at the provider boundary too.
+            answer = f"Received {len(image_attachments(content))} verified image attachments."  # Never echo binary data.
         if text == "Long response":  # Exercise wrapping and scrolling through the real native stream.
             answer = "A styling idea for everyday comfort. " * 90 + "\n\n" + "LongReference" * 35 + "\n\n```text\n" + "Wide code sample " * 30 + "\n```"  # Include ordinary prose, an unbroken reference, and a wide code block.
         response: AIMessage = AIMessage(content=answer if not calls else "", tool_calls=calls, usage_metadata={"input_tokens": 1, "output_tokens": 1, "total_tokens": 2})  # Supply known usage for real accounting checks.

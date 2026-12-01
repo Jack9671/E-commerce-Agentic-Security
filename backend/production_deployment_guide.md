@@ -225,7 +225,7 @@ Save one thread identifier, restart the Render backend deliberately, log in agai
 
 **Before chapter 7**
 
-- [ ] Authentication, both variants, ownership, and the designated form flow have actual results recorded.
+- [ ] Authentication, the protected agent, ownership, and the designated form flow have actual results recorded.
 - [ ] I did not apply local seed/reset scripts to the existing Supabase project.
 - [ ] A saved owner conversation remains available after a backend restart.
 - [ ] The Vercel frontend passes the wallet example and direct-route refresh with its deployed backend origin.
@@ -251,7 +251,7 @@ Uploaded document metadata and searchable text persist in the business project's
 
 ## 8. Update, recover, and control costs
 
-Keep automatic deploys off until the workflow is familiar. For each update: run the local tests and image check, review dependency/schema changes, back up the affected database, apply any reviewed conversation migrations, then use Render's manual deployment for the intended revision. Verify login, both graphs, and a saved thread afterward.
+Keep automatic deploys off until the workflow is familiar. For each update: run the local tests and image check, review dependency/schema changes, back up the affected database, apply any reviewed conversation migrations, then use Render's manual deployment for the intended revision. Verify login, the registered graph, and a saved thread afterward.
 
 The conversation migration command in chapter 3 is an explicit operator operation. Never run business seed or drop scripts as a release command. A code rollback does not undo database migrations or wallet transactions. Avoid automatically downgrading schemas during recovery; first assess whether the previous code can read the current schema.
 

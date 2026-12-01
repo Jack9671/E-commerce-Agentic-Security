@@ -31,7 +31,6 @@ Paths in this table are relative to `backend`.
 | --- | --- |
 | [fastapi/api_contract_doc](../fastapi/api_contract_doc) | Entry point to the selected native API contract tab; follow it and update affected contract passages when traditional API behavior changes |
 | [agent/src/agent/agent_with_security_control.py](../agent/src/agent/agent_with_security_control.py) | Exports `agent_with_security_control`; assembles enabled controls and the `BudgetedGraph` wrapper |
-| [agent/src/agent/agent_without_security_control.py](../agent/src/agent/agent_without_security_control.py) | Exports `agent_without_security_control`; comparison variant with security controls disabled |
 | [agent/src/agent/_internal/model.py](../agent/src/agent/_internal/model.py) | `get_answer_model`, thinking modes, reasoning replay, shared `llm` |
 | [schema/context.py](../agent/src/agent/_internal/schema/context.py) | Trusted per-run `MyAgentContext` |
 | [schema/my_agent_state.py](../agent/src/agent/_internal/schema/my_agent_state.py) | Checkpointed `MyAgentState` and message reducer |
@@ -47,6 +46,8 @@ Paths in this table are relative to `backend`.
 | [Seller refund skill](../agent/src/agent/_internal/skills/seller/resolve-refund-complaint/) | `SKILL.md` and `tools.py`: schema inspection and `approve_customer_refund_complaint` |
 
 The [package guide](../README.md) defines two independent roots: [agent](../agent/) and [fastapi](../fastapi/). Neither team imports the other implementation or root composition files. Each owns its authentication, services, pools, dependencies, and package tests. Root [app.py](../app.py) composes public bootstrap facades and enters each lifecycle once. Both teams use the canonical centralized schema; shared-schema changes require both check sets.
+
+[Image prompts](../agent/src/agent/_internal/images.py) validate inline native image blocks before queueing and model work, preserve owned saved thumbnails, and keep encoded pixels outside text redaction and reflection. See the [agent interface note](memory/agent_server.md) for limits and wire compatibility.
 
 The [combined custom API](../app.py) registers [32 traditional routes](../fastapi/src/traditional_api/commerce.py), compatibility routes, health, and [eight agent-owned management operations](../agent/src/agent_api/optimaval.py). Native conversations and runs remain LangHost built-ins. [Reverse geocoding](../agent/src/agent_services/geocoding.py) resolves opted-in browser coordinates through the agent-owned management router; its backend-only Geoapify key is optional and failures leave coordinate sharing usable. [Agent services](../agent/src/agent_services/) own tools' transaction adapters, document indexing, conversation inspection, and store setup; [traditional services](../fastapi/src/traditional_services/) own storefront transactions. Tests and helpers import owners directly. [Server factories](../agent/src/agent/server.py) preserve graph IDs, identity, and leases. See [Agent Server and API](memory/agent_server.md) for the wire contracts and verification boundary.
 

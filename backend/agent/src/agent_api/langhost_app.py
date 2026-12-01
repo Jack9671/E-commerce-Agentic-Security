@@ -50,3 +50,22 @@ async def stream_with_options(run: Any, *arguments: Any, **options: Any) -> Asyn
 
 
 worker.astream_state = stream_with_options  # Apply only inside the pinned LangHost entrypoint.
+
+
+from langgraph_runtime_pg.ops import Assistants  # Filter stale assistant registrations without deleting saved runtime data.
+from langgraph_sdk import Auth  # Use the native safe error type.
+
+
+def single_graph_catalog(original: Any) -> Any:  # Apply the same graph restriction to search and count.
+    @wraps(original)  # Preserve the pinned static method contract.
+    async def restricted(connection: Any, *arguments: Any, **options: Any) -> Any:  # Keep native pagination and filtering intact.
+        graph_id: Any = options.get("graph_id")  # Respect explicit graph filters only when supported.
+        if graph_id not in (None, "agent_with_security_control"):  # Never expose the retired persisted assistant.
+            raise Auth.exceptions.HTTPException(status_code=404, detail="Assistant not found.")  # Return a safe native failure.
+        options["graph_id"] = "agent_with_security_control"  # Search only the installed application graph.
+        return await original(connection, *arguments, **options)  # Preserve ownership hooks and native response shapes.
+    return restricted  # Keep registration data physically untouched.
+
+
+Assistants.search = staticmethod(single_graph_catalog(Assistants.search))  # Hide retired default assistants from discovery.
+Assistants.count = staticmethod(single_graph_catalog(Assistants.count))  # Keep pagination totals consistent.

@@ -60,5 +60,5 @@ def test_agent_starts_without_traditional_routes(accounts: dict[str, Any]) -> No
         headers: dict[str, str] = {"Authorization": "Bearer " + token}  # Let the agent verifier resolve current identity independently.
         assert client.get("/api/items", headers=headers).status_code == 404  # Traditional catalog endpoints are absent.
         response: httpx.Response = client.post("/assistants/search", headers=headers, json={})  # Discover production graph factories without running a model.
-        assert response.status_code == 200 and len(response.json()) == 2  # Preserve both native graph identifiers.
+        assert response.status_code == 200 and len(response.json()) == 1  # Preserve the protected native graph identifiers.
         assert client.get("/api/optimaval/usage", headers=headers).status_code == 200  # Register agent-owned management endpoints.

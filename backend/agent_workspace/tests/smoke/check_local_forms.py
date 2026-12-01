@@ -22,7 +22,7 @@ def main() -> None:  # Restrict this write smoke check to the local backend.
             credentials[role] = {"Authorization":"Bearer " + response.json()["access_token"]}  # Never log access tokens.
         assistants: httpx.Response = client.post("/assistants/search", headers=credentials["customer"], json={})  # Verify native Agent Server authentication.
         assert assistants.status_code == 200  # Require authenticated graph discovery.
-        assert {item["graph_id"] for item in assistants.json()} == {"agent_with_security_control","agent_without_security_control"}  # Preserve both variants.
+        assert {item["graph_id"] for item in assistants.json()} == {"agent_with_security_control"}  # Preserve both variants.
         for assistant in assistants.json():  # Compile both actual production graph factories without running a model.
             assert client.get(f"/assistants/{assistant['assistant_id']}/schemas", headers=credentials["customer"]).status_code == 200  # Verify packaged skills, model construction, and inspection behavior inside the image.
         body: dict = {"order_id":demo["order_id"], "description":"The delivered item is damaged."}  # Match the guide's form example.

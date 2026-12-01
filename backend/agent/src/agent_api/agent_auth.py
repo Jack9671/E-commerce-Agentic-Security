@@ -73,13 +73,17 @@ async def own_threads(ctx: Auth.types.AuthContext, value: dict[str, Any]) -> dic
     if ctx.action == "create":  # Validate new Optimaval metadata before the runtime persists it.
         metadata: dict[str, Any] = value.setdefault("metadata", {})  # Preserve legacy callers without Optimaval settings.
         if metadata.get("security_mode") is not None and (not isinstance(metadata["security_mode"], str) or metadata["security_mode"] not in GRAPH_MODES):  # Bind only the two registered variants.
-            raise Auth.exceptions.HTTPException(status_code=422, detail="Choose Secure or Comparison mode.")  # Expose a safe validation error.
+            raise Auth.exceptions.HTTPException(status_code=422, detail="Unsupported assistant.")  # Expose a safe validation error.
         if not isinstance(metadata.get("thinking_mode", "off"), str) or metadata.get("thinking_mode", "off") not in {"off", "low", "high", "max"}:  # Validate saved model preferences.
             raise Auth.exceptions.HTTPException(status_code=422, detail="Invalid thinking mode.")  # Reject before creating resources.
+        if metadata.get("graph_id") not in (None, GRAPH_MODES["secure"]):  # Reject retired or forged graph associations.
+            raise Auth.exceptions.HTTPException(status_code=422, detail="Unsupported assistant.")  # Keep public configuration single-agent.
+        metadata["security_mode"] = "secure"  # Preserve the internal saved-conversation contract.
+        metadata["graph_id"] = GRAPH_MODES["secure"]  # Always bind the protected graph.
         if "title" in metadata and (not isinstance(metadata["title"], str) or not metadata["title"].strip() or len(metadata["title"]) > 120):  # Bound display labels.
             raise Auth.exceptions.HTTPException(status_code=422, detail="Conversation titles need 1 to 120 characters.")  # Avoid storing unusable labels.
         if metadata.get("security_mode"):  # Keep auxiliary graph metadata consistent with the fixed choice.
-            metadata["graph_id"] = GRAPH_MODES[metadata["security_mode"]]  # Never trust a caller-authored graph association.
+            metadata["graph_id"] = GRAPH_MODES["secure"]  # Never trust a caller-authored graph association.
     if ctx.action in {"read", "update", "delete", "create_run"} and value.get("thread_id") is not None:  # Reject unowned targets before the pinned runtime starts concurrent reads on its shared session.
         try:  # Keep custom services and native errors consistent.
             thread = await owned_thread(str(value["thread_id"]), int(ctx.user.identity))  # Read only the verified owner's metadata.
@@ -99,14 +103,14 @@ async def own_threads(ctx: Auth.types.AuthContext, value: dict[str, Any]) -> dic
                 raise Auth.exceptions.HTTPException(status_code=422, detail="Conversation titles need 1 to 120 characters.")  # Preserve useful validation.
         if ctx.action == "delete" and (thread["status"] == "busy" or pending_reviews(thread["interrupts"])):  # Preserve active work and unresolved refund reviews.
             raise Auth.exceptions.HTTPException(status_code=409, detail="Stop the active run before deleting this conversation.")  # Keep financial outcomes observable.
-        if ctx.action == "create_run" and thread["metadata"].get("security_mode"):  # Enforce fixed mode for Optimaval conversations.
+        if ctx.action == "create_run":  # Enforce fixed mode for Optimaval conversations.
             from langgraph_runtime.database import connect  # Reuse the runtime's initialized session.
             from langgraph_runtime_pg.models import AssistantRow  # Resolve UUID assistants to registered graph IDs.
             async with connect() as connection:  # Native run creation already resolved the assistant identifier.
                 assistant: Any = await connection.session.get(AssistantRow, value["assistant_id"])  # Read its authoritative graph association.
-            expected: str = GRAPH_MODES[thread["metadata"]["security_mode"]]  # Ignore any caller-authored graph metadata.
+            expected: str = GRAPH_MODES["secure"]  # Ignore any caller-authored graph metadata.
             if assistant is None or assistant.graph_id != expected:  # Prevent switching graph variants inside one fixed-mode history.
-                raise Auth.exceptions.HTTPException(status_code=409, detail="This conversation uses a different security mode.")  # Require a new conversation for a mode change.
+                raise Auth.exceptions.HTTPException(status_code=409, detail="This assistant is unavailable.")  # Require a new conversation for a mode change.
     if ctx.action == "create_run":  # Restrict public input even for legacy and stateless runs.
         options: dict[str, Any] = value.get("kwargs", {})  # Inspect the actual native queued payload.
         try:  # Reject unknown identity and removed middleware switches immediately.
@@ -116,6 +120,13 @@ async def own_threads(ctx: Auth.types.AuthContext, value: dict[str, Any]) -> dic
         incoming: Any = options.get("input")  # Clients may submit user messages or a review resume.
         if incoming is not None and (not isinstance(incoming, dict) or set(incoming) != {"messages"} or not isinstance(incoming["messages"], list) or any(not isinstance(message, dict) or message.get("role", message.get("type")) not in {"user", "human"} or set(message) - {"role", "type", "content", "id"} for message in incoming["messages"])):  # Prevent private state, system, and tool-result injection.
             raise Auth.exceptions.HTTPException(status_code=422, detail="Run input must contain user messages only.")  # Keep presentation and diagnostic state server written.
+        if incoming is not None:  # Reject malformed attachments before queueing or checkpointing a run.
+            from langchain_core.messages import HumanMessage  # Parse only the already-authorized user input.
+            from agent._internal.images import validate_messages  # Share graph and HTTP validation.
+            try:  # Normalize validation errors without reflecting binary input.
+                validate_messages([HumanMessage(content=message.get("content", "")) for message in incoming["messages"]])  # Preserve ordinary text input.
+            except ValueError as error:  # Image validation messages contain no supplied bytes.
+                raise Auth.exceptions.HTTPException(status_code=422, detail=str(error) if not isinstance(error, ValidationError) else "Invalid message content.") from None  # Avoid Pydantic input-value dumps.
         command: Any = options.get("command")  # Native review decisions remain supported.
         if command is not None and (not isinstance(command, dict) or set(command) != {"resume"}):  # Reject raw Command.update and navigation overrides.
             raise Auth.exceptions.HTTPException(status_code=422, detail="Only review-resume commands are supported.")  # Require normal message execution for all other work.
@@ -133,4 +144,11 @@ async def own_threads(ctx: Auth.types.AuthContext, value: dict[str, Any]) -> dic
 @auth.on.assistants.read  # Let authenticated users inspect either registered graph.
 @auth.on.assistants.search  # Let authenticated users discover both default assistants.
 async def read_assistants(ctx: Auth.types.AuthContext, value: dict[str, Any]) -> bool:  # Assistant creation and mutation remain denied.
-    return True  # Both registered variants are intentionally available to every signed-in account.
+    if ctx.action == "read":  # Do not expose stale persisted assistants for a removed graph.
+        from langgraph_runtime.database import connect  # Read runtime-owned assistant metadata.
+        from langgraph_runtime_pg.models import AssistantRow  # Keep implementation ownership within the agent package.
+        async with connect() as connection:  # Borrow the initialized conversation session.
+            assistant: Any = await connection.session.get(AssistantRow, value["assistant_id"])  # Resolve the native identifier.
+        if assistant is None or assistant.graph_id != GRAPH_MODES["secure"]:  # Retired registrations remain inaccessible.
+            raise Auth.exceptions.HTTPException(status_code=404, detail="Assistant not found.")  # Preserve old data without exposing a runnable agent.
+    return True  # Only the registered protected agent is available.

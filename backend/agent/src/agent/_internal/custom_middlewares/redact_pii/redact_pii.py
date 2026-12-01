@@ -1,5 +1,7 @@
 """The secure graph's shared PII detectors and middleware rules."""  # Describe the module.
 
+from functools import partial  # Configure a byte-preserving stream transformer.
+from langchain.agents.middleware.pii import _PIIStreamTransformer  # Extend the pinned stream redaction bridge.
 import re  # Match phone and citizenship number formats.
 from collections.abc import Callable  # Type the optional detector.
 from typing import Any, cast  # Type the copied serialized messages.
@@ -36,6 +38,8 @@ def redact_text(content: str) -> str:  # Scrub text used by graph-owned backgrou
 
 
 def _redact_value(value: object) -> object:  # Redact nested message text and tool arguments.
+    if isinstance(value, str) and value.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")):  # Image bytes are not text.
+        return value  # Preserve validated attachment data.
     if isinstance(value, str):  # Apply detectors to any string field.
         return redact_text(value)  # Replace identifiers in this value.
     if isinstance(value, list):  # Preserve ordered message content blocks.
@@ -51,12 +55,21 @@ def redact_messages(messages: list[BaseMessage]) -> list[BaseMessage]:  # Copy a
     return messages_from_dict(cast(list[dict[str, Any]], redacted))  # Rebuild ordinary LangChain message objects.
 
 
+class ImageSafePIITransformer(_PIIStreamTransformer):  # Preserve images on native values and message streams.
+    def _redact_value(self, value: Any) -> Any:  # Keep recursive text and tool redaction intact.
+        if isinstance(value, str) and value.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")):  # Do not treat encoded pixels as personal text.
+            return value  # Return identical bytes.
+        return super()._redact_value(value)  # Scrub every other value normally.
+
+
 class RedactPIIMiddleware(PIIMiddleware):  # Name the project's configured redaction middleware.
     """Use LangChain's PII hooks with the project's four detector rules."""  # Preserve the built-in behavior.
 
     def __init__(self, *, enabled: bool, pii_type: str, detector: Callable[[str], list[PIIMatch]] | None) -> None:  # Bind this rule to one graph.
         self.enabled: bool = enabled  # Expose the graph-owned mode for checks and tests.
         super().__init__(pii_type=pii_type, strategy="redact", detector=detector, apply_to_input=enabled, apply_to_output=enabled, apply_to_tool_results=enabled)  # Disable all hooks and stream redaction together.
+        if enabled:  # Replace only the pinned transformer implementation.
+            self.transformers = (partial(ImageSafePIITransformer, rule=self._resolved_rule),)  # Preserve images while retaining all text protections.
 
 
 def create_pii_middlewares(*, enabled: bool) -> list[RedactPIIMiddleware]:  # Configure all four rules for one graph.

@@ -40,7 +40,7 @@ def main() -> int:  # Run only when explicitly invoked after deterministic check
     environment.update(profile)  # Supply provider keys to the child privately.
     environment["PYTHONPATH"] = os.pathsep.join([str(workspace / "helpers"), str(BACKEND)])  # Load workspace-only bounds before real graph factories.
     config: Path = folder / "langgraph.json"  # Use the same production auth and custom app.
-    config.write_text(json.dumps({"python_version": "3.11", "dependencies": ["../../../agent", "../../../fastapi", "../../helpers"], "graphs": {"agent_with_security_control": "../../helpers/live_provider_fixture.py:secure_agent", "agent_without_security_control": "../../helpers/live_provider_fixture.py:comparison_agent"}, "auth": {"path": "../../../auth.py:auth", "disable_studio_auth": True}, "http": {"app": "../../../app.py:app", "enable_custom_route_auth": False}}), encoding="utf-8")  # Store no environment values in the configuration.
+    config.write_text(json.dumps({"python_version": "3.11", "dependencies": ["../../../agent", "../../../fastapi", "../../helpers"], "graphs": {"agent_with_security_control": "../../helpers/live_provider_fixture.py:secure_agent"}, "auth": {"path": "../../../auth.py:auth", "disable_studio_auth": True}, "http": {"app": "../../../app.py:app", "enable_custom_route_auth": False}}), encoding="utf-8")  # Store no environment values in the configuration.
     with socket.socket() as listener:  # Keep the test separate from daily port 2024.
         listener.bind(("127.0.0.1", 0))  # Select an unused loopback address.
         port: int = listener.getsockname()[1]  # Pass only the port on the command line.
@@ -80,7 +80,9 @@ def main() -> int:  # Run only when explicitly invoked after deterministic check
                     uploaded: httpx.Response = client.post("/api/optimaval/documents", headers=headers, data={"visibility": "private"}, files={"file": ("saffron-policy.txt", b"The Saffron test shop return window is seventeen days.", "text/plain")})  # Embed exactly one small document.
                     uploaded.raise_for_status()  # Publish no incomplete index.
                     prompts: tuple[str, str] = ("Use search_uploaded_document to find the return window in saffron-policy.txt. State the number of days and cite the filename.", "Please remember that I prefer concise answers. Reply with one short sentence.")  # Keep two conversations short and harmless.
-                    for index, (mode, graph) in enumerate((("secure", "agent_with_security_control"), ("comparison", "agent_without_security_control"))):  # Verify both real variants.
+                    for index, _prompt in enumerate(prompts):  # Keep document and memory checks on the one supported graph.
+                        mode: str = "secure"  # Retain internal conversation metadata compatibility.
+                        graph: str = "agent_with_security_control"  # Never expose the retired graph.
                         if time.monotonic() >= deadline:  # Stop rather than expanding the approved deadline.
                             raise TimeoutError("The bounded live check reached its deadline.")  # Report incomplete verification.
                         thread: dict[str, Any] = client.post("/threads", headers=headers, json={"metadata": {"security_mode": mode, "thinking_mode": "off", "title": "Bounded local live check"}}).json()  # Bind each conversation's mode once.

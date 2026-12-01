@@ -4,7 +4,7 @@ from typing import Any  # Type native conversation snapshots.
 from uuid import UUID  # Validate thread identifiers before storage access.
 from agent_services.errors import ServiceError  # Keep custom endpoint failures sanitized.
 
-GRAPH_MODES: dict[str, str] = {"secure": "agent_with_security_control", "comparison": "agent_without_security_control"}  # Preserve registered graph identifiers.
+GRAPH_MODES: dict[str, str] = {"secure": "agent_with_security_control"}  # Preserve registered graph identifiers.
 
 
 async def owned_thread(thread_id: str, account_id: int) -> dict[str, Any]:  # Read one owner's thread without invoking its graph.

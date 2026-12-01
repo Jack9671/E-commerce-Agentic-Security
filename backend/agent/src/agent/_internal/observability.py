@@ -9,8 +9,9 @@ from typing import Any, Callable  # Type model and tool continuations.
 from uuid import uuid4  # Label local invocations without a server run identifier.
 from langchain.agents.middleware import AgentMiddleware, SummarizationMiddleware  # Observe actual graph execution and context compaction.
 from langchain.agents.middleware.types import ExtendedModelResponse  # Persist node measurements through supported state updates.
+from agent._internal.images import image_attachments  # Preserve verified user images in owned history.
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage  # Render only supported messages.
-from langchain_core.messages.utils import count_tokens_approximately  # Label context size as an estimate.
+from agent._internal.images import count_tokens_approximately  # Label context size as an estimate.
 from langgraph.config import get_config, get_stream_writer  # Emit native custom streaming events.
 from langgraph.types import Command  # Preserve middleware-owned tool updates.
 from langchain_core.messages import get_buffer_string  # Match the framework's summary input formatting.
@@ -113,7 +114,7 @@ def display_records(messages: list[Any], secure: bool) -> list[dict[str, Any]]: 
             records.append({"id": identity, "role": "tool", "name": message.name, "tool_call_id": message.tool_call_id, "content": text if message.name in REFUND_TOOLS else "", "status": getattr(message, "status", "success"), "sources": sources, "decision": (message.artifact or {}).get("gateway_decision") if isinstance(message.artifact, dict) else None})  # Exclude raw SQL and search passages.
         else:  # Retain user text and assistant answers.
             calls: list[dict[str, Any]] = [{"id": call["id"], "name": call["name"], "args": call["args"] if call["name"] in REFUND_TOOLS else {}} for call in getattr(message, "tool_calls", [])]  # Preserve action arguments without unrelated internals.
-            records.append({"id": identity, "role": "user" if isinstance(message, HumanMessage) else "assistant", "content": text, "tool_calls": calls})  # Never copy reasoning_content.
+            records.append({"id": identity, "role": "user" if isinstance(message, HumanMessage) else "assistant", "content": text, "tool_calls": calls, "images": image_attachments(message.content) if isinstance(message, HumanMessage) else []})  # Never copy reasoning_content.
     return records  # Return a presentation-only history increment.
 
 

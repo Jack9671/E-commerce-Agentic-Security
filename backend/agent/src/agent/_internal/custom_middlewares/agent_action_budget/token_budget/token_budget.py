@@ -17,7 +17,7 @@ from langchain.agents.middleware.types import ModelRequest, ModelResponse  # Ins
 from langchain.agents.middleware.summarization import DEFAULT_SUMMARY_PROMPT  # Preserve the built-in summary instructions.
 from langchain_core.messages import AIMessage, BaseMessage  # Count and read model messages.
 from langchain_core.messages import get_buffer_string  # Serialize the conversation for the summary prompt.
-from langchain_core.messages.utils import count_tokens_approximately  # Reserve an approximate input allowance.
+from agent._internal.images import count_tokens_approximately  # Reserve an approximate input allowance.
 from langchain_core.runnables import RunnableLambda  # Meter the summarizer's separate model call.
 from psycopg.conninfo import make_conninfo  # Quote PostgreSQL settings safely.
 from psycopg_pool import ConnectionPool  # Share connections without sharing quota state in Python.

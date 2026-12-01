@@ -7,6 +7,7 @@ from typing import Any, Literal  # Type request payloads and supported effort le
 from langchain_core.messages import AIMessage  # Find prior assistant reasoning in a request.
 from langchain_core.language_models import BaseChatModel  # Type selected models.
 from langchain_core.language_models.base import LanguageModelInput  # Type model inputs.
+from agent._internal.images import validate_payload  # Bound complete multimodal provider requests.
 from langchain_deepseek import ChatDeepSeek  # Use the native DeepSeek integration.
 from agent_services.settings import load_local_settings  # Load local settings before constructing provider clients.
 
@@ -23,6 +24,7 @@ class ReplayableChatDeepSeek(ChatDeepSeek):  # Preserve DeepSeek reasoning acros
         for source, serialized in zip(messages, payload["messages"], strict=True):  # Match each saved message to its wire record.
             if isinstance(source, AIMessage) and isinstance(source.additional_kwargs.get("reasoning_content"), str):  # Replay reasoning from thinking responses.
                 serialized["reasoning_content"] = source.additional_kwargs["reasoning_content"]  # Retain the exact provider text.
+        validate_payload(payload)  # Include tools, instructions, and image history in the byte limit.
         return payload  # Send tool calls and their associated reasoning together.
 
 

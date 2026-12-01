@@ -47,4 +47,4 @@ def reflect(payload: dict[str, Any]) -> None:  # Record execution after the brow
 memory._reflect_long_term_memory = reflect  # Replace only extraction and embedding work.
 memory.REFLECTION_DELAY_SECONDS = 0.1  # Avoid a one-minute wait for every integration check.
 
-from agent.server import comparison_agent, secure_agent  # Export the production factories after test dependencies are installed.
+from agent.server import secure_agent  # Export the production factories after test dependencies are installed.

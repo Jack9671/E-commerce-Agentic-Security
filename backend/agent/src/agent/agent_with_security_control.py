@@ -8,7 +8,7 @@ from deepagents.middleware import FilesystemMiddleware, SkillsMiddleware  # Add 
 from langchain.agents import create_agent  # Build the agent graph.
 from langchain.agents.middleware import AgentMiddleware, HumanInTheLoopMiddleware, SummarizationMiddleware  # Build both secure graph variants.
 from langchain.agents.middleware.summarization import DEFAULT_SUMMARY_PROMPT  # Use the standard summary prompt.
-from langchain_core.messages.utils import count_tokens_approximately  # Estimate context size.
+from agent._internal.images import count_tokens_approximately  # Estimate context size.
 from langchain_core.tools import BaseTool  # Type the skill-specific tools.
 from langgraph.graph.state import CompiledStateGraph  # Type the compiled graph.
 
@@ -22,6 +22,7 @@ from agent._internal.custom_middlewares.agent_action_budget.agent_action_budget 
 from agent._internal.schema.my_agent_state import MyAgentState  # Type checkpointed agent state.
 from agent._internal.schema.context import MyAgentContext  # Type trusted invocation context.
 from agent._internal.observability import ObservabilityMiddleware, ObservedSummarizationMiddleware  # Preserve display history and sanitized diagnostics.
+from agent._internal.images import ImageInputMiddleware  # Validate before any model work.
 from agent._internal.model import llm  # Reuse the shared model inside this package.
 
 __all__: list[str] = ["agent_with_security_control"]  # Publish the one secure graph.
@@ -74,7 +75,7 @@ skills_middleware: SkillsMiddleware = SkillsMiddleware(  # Configure skill disco
 )  # Finish skills configuration.
 
 def _build_secure_graph(budget: AgentActionBudgetMiddleware, context_schema: type = MyAgentContext) -> CompiledStateGraph:  # Build the one secure graph.
-    middlewares: list[AgentMiddleware] = [ObservabilityMiddleware(secure=True), PerRoleSkillsScopeEnforcement(enabled=True), *budget]  # Validate role scope, then apply all four limits.
+    middlewares: list[AgentMiddleware] = [ImageInputMiddleware(), ObservabilityMiddleware(secure=True), PerRoleSkillsScopeEnforcement(enabled=True), *budget]  # Validate role scope, then apply all four limits.
     middlewares.extend([  # Add shared behavior in dependency order.
         _summarization_middleware(budget),  # Compact old context and meter secure summaries.
         filesystem_middleware,  # Read skill files.

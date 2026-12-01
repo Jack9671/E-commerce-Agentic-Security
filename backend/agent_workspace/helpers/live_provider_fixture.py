@@ -52,4 +52,4 @@ def bounded_embeddings() -> OpenAIEmbeddings:  # Keep the same vector space with
 
 search_tools.create_embeddings = bounded_embeddings  # Exercise actual provider vectors with a bounded transport.
 memory.create_embeddings = bounded_embeddings  # Preserve the same embedding configuration for memory.
-from agent.server import comparison_agent, secure_agent  # Import the real graph factories after installing the bounded clients.
+from agent.server import secure_agent  # Import the real graph factories after installing the bounded clients.
