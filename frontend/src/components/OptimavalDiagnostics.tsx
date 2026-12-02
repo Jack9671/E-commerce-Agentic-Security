@@ -70,17 +70,18 @@ export function OptimavalDiagnostics({
       ref={panel}
       tabIndex={-1}
       className="ov-diagnostics"
-      aria-label="Agent diagnostics"
+      id="optimaval-agent-budget"
+      aria-label="Agent Budget"
     >
       <div className="ov-panel-heading">
         <div>
           <p className="ov-eyebrow">UNDER THE HOOD</p>
-          <h2>Agent diagnostics</h2>
+          <h2>Agent Budget</h2>
         </div>
         <button
           className="ov-icon-button"
           onClick={onClose}
-          aria-label="Hide diagnostics"
+          aria-label="Close Agent Budget"
         >
           ×
         </button>

@@ -550,7 +550,7 @@ function ChatContent({
         </>
       )}
       <section className="ov-conversation" aria-label="Agent chat">
-        <div className="ov-conversation-settings">
+        <div className={`ov-conversation-settings ${compact ? "" : "ov-history-settings"}`}>
           {compact ? (
             <>
               <select
@@ -587,43 +587,8 @@ function ChatContent({
                 onClick={(): void => setHistoryOpen(true)}
               >
                 ☰
-              </button>{" "}
-
+              </button>
             </>
-          )}
-          <span className="ov-settings-divider" />
-          <label>
-            Thinking
-            <select
-              aria-label="Thinking mode"
-              value={String(chat.thread?.metadata?.thinking_mode || thinking)}
-              disabled={locked}
-              onChange={(event): void => {
-                const value = event.target.value as ThinkingMode;
-                if (chat.thread)
-                  void chat
-                    .update({ thinking_mode: value })
-                    .catch(() => undefined);
-                else setThinking(value);
-              }}
-            >
-              {THINKING.map(
-                (value: ThinkingMode): ReactNode => (
-                  <option value={value} key={value}>
-                    {value.charAt(0).toUpperCase() + value.slice(1)}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-          {!compact && (
-            <button
-              className={`ov-diagnostics-toggle ${diagnosticsOpen ? "ov-active" : ""}`}
-              aria-expanded={diagnosticsOpen}
-              onClick={(): void => setDiagnosticsOpen(!diagnosticsOpen)}
-            >
-              {diagnosticsOpen ? "Hide diagnostics" : "Show diagnostics"}
-            </button>
           )}
         </div>
 
@@ -896,6 +861,43 @@ function ChatContent({
               }}
             />
             <div className="ov-composer-bottom">
+              <div className="ov-composer-controls">
+                <label className="ov-thinking-control">
+                  Thinking
+                  <select
+                    aria-label="Thinking mode"
+                    value={String(chat.thread?.metadata?.thinking_mode || thinking)}
+                    disabled={locked}
+                    onChange={(event): void => {
+                      const value = event.target.value as ThinkingMode;
+                      if (chat.thread)
+                        void chat
+                          .update({ thinking_mode: value })
+                          .catch(() => undefined);
+                      else setThinking(value);
+                    }}
+                  >
+                    {THINKING.map(
+                      (value: ThinkingMode): ReactNode => (
+                        <option value={value} key={value}>
+                          {value.charAt(0).toUpperCase() + value.slice(1)}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                {!compact && (
+                  <button
+                    className={`ov-diagnostics-toggle ${diagnosticsOpen ? "ov-active" : ""}`}
+                    type="button"
+                    aria-expanded={diagnosticsOpen}
+                    aria-controls="optimaval-agent-budget"
+                    onClick={(): void => setDiagnosticsOpen(!diagnosticsOpen)}
+                  >
+                    Agent Budget
+                  </button>
+                )}
+              </div>
               {chat.running ? (
                 <button
                   className="ov-send ov-stop"
@@ -933,7 +935,7 @@ function ChatContent({
         <>
           <button
             className="ov-diagnostics-shade"
-            aria-label="Close diagnostics panel"
+            aria-label="Close Agent Budget panel"
             onClick={(): void => setDiagnosticsOpen(false)}
           />
           <OptimavalDiagnostics

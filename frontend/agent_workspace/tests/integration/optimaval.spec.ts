@@ -72,21 +72,21 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
   await complete(customer); // Create a real durable conversation.
   const conversation: string = customer.url(); // Save a shareable owner-checked route.
   await customer
-    .getByRole("button", { name: "Show diagnostics", exact: false })
+    .getByRole("button", { name: "Agent Budget", exact: true })
     .click(); // Mount account polling only on request.
   await expect(
-    customer.getByRole("complementary", { name: "Agent diagnostics" }),
+    customer.getByRole("complementary", { name: "Agent Budget" }),
   ).toContainText("100,000"); // Display the Secure account allowance.
   await expect(
-    customer.getByRole("complementary", { name: "Agent diagnostics" }),
+    customer.getByRole("complementary", { name: "Agent Budget" }),
   ).toContainText("Estimated"); // Label model context honestly.
   await customer.screenshot({
     path: "agent_workspace/artifacts/optimaval-chat-light.png",
     fullPage: true,
   }); // Save the desktop visual reference without network traces.
   await customer
-    .getByRole("complementary", { name: "Agent diagnostics" })
-    .getByRole("button", { name: "Hide diagnostics", exact: true })
+    .getByRole("complementary", { name: "Agent Budget" })
+    .getByRole("button", { name: "Close Agent Budget", exact: true })
     .click(); // Close the optional panel.
   await customer
     .getByRole("combobox", { name: "Thinking mode" })
@@ -318,25 +318,25 @@ test("seller documents, public search, memory clearing, and both responsive them
     .getByRole("button", { name: "Close history", exact: true })
     .click();
   await customer
-    .getByRole("button", { name: "Show diagnostics", exact: false })
+    .getByRole("button", { name: "Agent Budget", exact: true })
     .click(); // Open the responsive diagnostic drawer.
   await expect(
-    customer.getByRole("complementary", { name: "Agent diagnostics" }),
+    customer.getByRole("complementary", { name: "Agent Budget" }),
   ).toBeVisible();
   await customer.keyboard.press("Escape"); // Verify the mobile drawer closes from the keyboard and restores focus.
   await expect(
-    customer.getByRole("complementary", { name: "Agent diagnostics" }),
+    customer.getByRole("complementary", { name: "Agent Budget" }),
   ).toHaveCount(0); // Keep hidden panels out of the keyboard path.
   await customer
-    .getByRole("button", { name: "Show diagnostics", exact: false })
+    .getByRole("button", { name: "Agent Budget", exact: true })
     .click(); // Reopen it for the final mobile screenshot.
   await customer.screenshot({
     path: "agent_workspace/artifacts/optimaval-chat-mobile-dark.png",
     fullPage: true,
   }); // Capture mobile contrast and drawer placement.
   await customer
-    .getByRole("complementary", { name: "Agent diagnostics" })
-    .getByRole("button", { name: "Hide diagnostics", exact: true })
+    .getByRole("complementary", { name: "Agent Budget" })
+    .getByRole("button", { name: "Close Agent Budget", exact: true })
     .click(); // Restore the central chat before leaving.
   await customer.getByRole("button", { name: "Switch to light theme", exact: true }).click(); // Check the same mobile workspace in the second theme.
   await customer.screenshot({ path: "agent_workspace/artifacts/optimaval-chat-mobile-light.png", fullPage: true }); // Preserve the mobile light-theme visual check.
@@ -374,14 +374,14 @@ test("Review rejection, stopping, reconnection, and conversation deletion", asyn
   await expect(review).toHaveCount(0);
   await complete(page); // Return rejection feedback without a business action.
   await page
-    .getByRole("button", { name: "Show diagnostics", exact: false })
+    .getByRole("button", { name: "Agent Budget", exact: true })
     .click();
   await expect(
-    page.getByRole("complementary", { name: "Agent diagnostics" }),
+    page.getByRole("complementary", { name: "Agent Budget" }),
   ).toContainText("Run concurrency"); // Label omitted comparison caps explicitly.
   await page
-    .getByRole("complementary", { name: "Agent diagnostics" })
-    .getByRole("button", { name: "Hide diagnostics", exact: true })
+    .getByRole("complementary", { name: "Agent Budget" })
+    .getByRole("button", { name: "Close Agent Budget", exact: true })
     .click();
   await send(page, "Slow response"); // Start accepted work long enough to interrupt.
   const stopped = page.waitForResponse((response): boolean => response.url().includes("/cancel?") && response.request().method() === "POST"); // Require actual native cancellation rather than natural completion.
