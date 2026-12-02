@@ -636,11 +636,15 @@
   background: var(--surface);
   font-size: 14px;
   font-weight: 650;
+  text-align: center; /* Center the selected reasoning level. */
+  text-align-last: center; /* Keep native select text centered beside its arrow. */
 }
 .ov-thinking-control option,
 .ov-thinking-control optgroup {
   color: var(--ink);
   background: var(--surface);
+  text-align: center; /* Align the menu heading and every reasoning level. */
+  text-align-last: center; /* Apply the same alignment to single-line native rows. */
 }
 .ov-thinking-control select:disabled {
   opacity: 0.6;
