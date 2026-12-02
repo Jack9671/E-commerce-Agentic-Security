@@ -777,13 +777,11 @@ function ChatContent({
           </div>
         )}
         <div className="ov-composer-area">
-          <p className="ov-run-status" role="status">
-            {chat.interrupts.length
-              ? "Waiting for your review"
-              : chat.running
-                ? "Optimaval is working..."
-                : ""}
-          </p>
+          {chat.interrupts.length > 0 && (
+            <p className="ov-run-status" role="status">
+              Waiting for your review
+            </p>
+          )}
           <form
             className="ov-composer"
             onDragOver={(event): void => {
