@@ -296,6 +296,7 @@ function ChatContent({
       });
   }, [chat.history, chat.partial, chat.interrupts]); // Follow new messages until the reader scrolls upward.
   const locked: boolean = chat.running || chat.interrupts.length > 0 || sending; // Freeze settings during active work or review.
+  const selectedThinking: string = String(chat.thread?.metadata?.thinking_mode || thinking); // Keep the current native option and tooltip synchronized.
   const examples: string[] =
     account?.role === "seller"
       ? [
@@ -863,10 +864,10 @@ function ChatContent({
             <div className="ov-composer-bottom">
               <div className="ov-composer-controls">
                 <label className="ov-thinking-control">
-                  Thinking
                   <select
-                    aria-label="Thinking mode"
-                    value={String(chat.thread?.metadata?.thinking_mode || thinking)}
+                    aria-label="Reasoning"
+                    title={`Current mode: ${selectedThinking.charAt(0).toUpperCase() + selectedThinking.slice(1)}`}
+                    value={selectedThinking}
                     disabled={locked}
                     onChange={(event): void => {
                       const value = event.target.value as ThinkingMode;
@@ -877,13 +878,15 @@ function ChatContent({
                       else setThinking(value);
                     }}
                   >
-                    {THINKING.map(
-                      (value: ThinkingMode): ReactNode => (
-                        <option value={value} key={value}>
-                          {value.charAt(0).toUpperCase() + value.slice(1)}
-                        </option>
-                      ),
-                    )}
+                    <optgroup label="Reasoning">
+                      {THINKING.map(
+                        (value: ThinkingMode): ReactNode => (
+                          <option value={value} key={value}>
+                            {value.charAt(0).toUpperCase() + value.slice(1)}
+                          </option>
+                        ),
+                      )}
+                    </optgroup>
                   </select>
                 </label>
                 {!compact && (

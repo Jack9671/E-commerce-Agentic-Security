@@ -89,10 +89,10 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
     .getByRole("button", { name: "Close Agent Budget", exact: true })
     .click(); // Close the optional panel.
   await customer
-    .getByRole("combobox", { name: "Thinking mode" })
+    .getByRole("combobox", { name: "Reasoning" })
     .selectOption("low"); // Change preferences between turns.
   await expect(
-    customer.getByRole("combobox", { name: "Thinking mode" }),
+    customer.getByRole("combobox", { name: "Reasoning" }),
   ).toHaveValue("low"); // Use the saved thread preference.
   await customer
     .locator(".ov-thread-selected").getByRole("button", { name: "Rename conversation", exact: true })
@@ -125,7 +125,7 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
   const review = customer.getByRole("region", { name: "Refund action review" }); // Bind controls to the actual pending interrupt.
   await expect(review).toBeVisible({ timeout: 30000 }); // Allow the bounded native cold-start window before review.
   await expect(
-    customer.getByRole("combobox", { name: "Thinking mode" }),
+    customer.getByRole("combobox", { name: "Reasoning" }),
   ).toBeDisabled(); // Keep the interrupted run's settings fixed.
   await customer.reload();
   await expect(review).toBeVisible(); // Preserve pending review across refresh.

@@ -22,13 +22,24 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
     if (request.method() !== "OPTIONS" && !(path in responses)) unexpected.push(path); // Never silently accept a submission.
     await route.fulfill({ status: request.method() === "OPTIONS" ? 204 : path in responses ? 200 : 500, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" }, contentType: "application/json", body: request.method() === "OPTIONS" ? "" : JSON.stringify(responses[path] ?? {}) }); // Keep all traffic inside this fixture.
   }); // No private environment files or live credentials are used.
+  await page.setViewportSize({ width: 1440, height: 900 }); // Start the native-menu review at the desktop size.
   await page.goto("/optimaval/chat"); // Load the real React application.
   const draft: string = "Which shoes would match this outfit?"; // Reuse one unsent example throughout transfer checks.
   const composer = page.locator(".ov-composer"); // Scope controls to the prompt region.
-  const thinking = composer.getByRole("combobox", { name: "Thinking mode" }); // Require the moved selector inside the form.
+  const thinking = composer.getByRole("combobox", { name: "Reasoning" }); // Require the moved selector inside the form.
   await expect(thinking).toBeVisible(); // Wait for account restoration and lazy chat startup.
+  await expect(thinking.locator("optgroup")).toHaveAttribute("label", "Reasoning"); // Explain the levels only inside the opened native menu.
+  await expect(thinking.locator("option")).toHaveText(["Off", "Low", "High", "Max"]); // Preserve all actual levels in the opened native menu.
+  const originalWidth: number = (await thinking.boundingBox())!.width; // Measure native content sizing at the normal font size.
+  await thinking.evaluate((element): void => { element.style.fontSize = "22px"; }); // Check that longer rendered labels can expand the box.
+  expect((await thinking.boundingBox())!.width).toBeGreaterThan(originalWidth); // Reject a fixed pixel width that clips larger text.
+  await thinking.evaluate((element): void => { element.style.removeProperty("font-size"); }); // Restore the actual application style for screenshots.
   await thinking.selectOption("high"); // Change only the next conversation preference.
   await page.getByRole("textbox", { name: "Message Optimaval" }).fill(draft); // Keep text intact while using controls.
+  await expect(page.getByText("Thinking", { exact: true })).toHaveCount(0); // Remove the separate label from the prompt region.
+  await thinking.click(); // Open the native choice panel with its nonselectable heading.
+  await page.screenshot({ path: "agent_workspace/artifacts/composer-reasoning-menu.png" }); // Capture the opened-menu review separately.
+  await page.keyboard.press("Escape"); // Close without changing the selected mode or submitting.
   const budget = composer.getByRole("button", { name: "Agent Budget", exact: true }); // Use the renamed full-page action.
   await expect(budget).toHaveAttribute("type", "button"); // A budget click must never submit the form.
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
@@ -36,8 +47,9 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
     for (const theme of ["light", "dark"]) {
       const toggle = page.getByRole("button", { name: `Switch to ${theme} theme`, exact: true }); // Use normal appearance controls.
       if (await toggle.count()) await toggle.click(); // Avoid reversing the requested theme.
-      await expect(page.locator(".ov-conversation-settings").getByRole("combobox", { name: "Thinking mode" })).toHaveCount(0); // Remove Thinking from the old settings row.
+      await expect(page.locator(".ov-conversation-settings").getByRole("combobox", { name: "Reasoning" })).toHaveCount(0); // Remove Thinking from the old settings row.
       await expect(thinking).toHaveValue("high"); // Preserve the account-scoped preference.
+      await expect(thinking).toHaveAttribute("title", "Current mode: High"); // Expose the current choice while showing the selected level in the closed box.
       await expect(page.getByRole("textbox", { name: "Message Optimaval" })).toHaveValue(draft); // Preserve the unsent prompt.
       await expect(composer.getByRole("button", { name: "Send message" })).toBeInViewport(); // Keep Send visible at every size.
       await budget.focus(); // Inspect visible keyboard focus beside Thinking.
@@ -52,6 +64,7 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
       await page.getByRole("link", { name: "Common Days Logo", exact: true }).click(); // Transfer through in-app navigation.
       await page.getByRole("button", { name: "Open Optimaval chat", exact: true }).click(); // Open the shared compact surface.
       await expect(thinking).toHaveValue("high"); // Keep Thinking inside the compact composer.
+      await expect(thinking.locator("optgroup")).toHaveAttribute("label", "Reasoning"); // Preserve the menu heading on the side panel.
       await expect(page.getByRole("textbox", { name: "Message Optimaval" })).toHaveValue(draft); // Keep the same draft across surfaces.
       await expect(composer.getByRole("button", { name: "Agent Budget", exact: true })).toHaveCount(0); // Budget remains a full-page feature.
       await expect(page.getByRole("combobox", { name: "Conversations" })).toBeVisible(); // Preserve the conversation picker above messages.
@@ -73,6 +86,7 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
   await thinking.press("ArrowUp"); // Move High to Low with the native select keyboard behavior.
   await thinking.press("Tab"); // Commit the native selection consistently across platforms.
   await expect(thinking).toHaveValue("low"); // Keep keyboard operation functional.
+  await expect(thinking).toHaveAttribute("title", "Current mode: Low"); // Keep the selected level accurate after keyboard input.
   expect(unexpected).toEqual([]); // No native run, creation, or other write is permitted in this UI review.
   expect(errors).toEqual([]); // Require a clean browser runtime.
 }); // Keep this layout-only review independent from real native streaming tests.
