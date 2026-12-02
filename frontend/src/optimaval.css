@@ -619,17 +619,18 @@
   gap: 8px 10px;
 }
 .ov-thinking-control {
+  position: relative; /* Anchor the centered menu above the prompt controls. */
   display: inline-flex;
   align-items: center;
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
 }
-.ov-thinking-control select {
+.ov-reasoning-trigger {
   min-height: 36px;
   width: auto;
   max-width: 100%;
-  padding: 6px 8px;
+  padding: 6px 25px;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--ink);
@@ -637,19 +638,18 @@
   font-size: 14px;
   font-weight: 650;
   text-align: center; /* Center the selected reasoning level. */
-  text-align-last: center; /* Keep native select text centered beside its arrow. */
+  text-align-last: center; /* Keep selected text centered independently of its arrow. */
 }
-.ov-thinking-control option,
-.ov-thinking-control optgroup {
-  color: var(--ink);
-  background: var(--surface);
-  text-align: center; /* Align the menu heading and every reasoning level. */
-  text-align-last: center; /* Apply the same alignment to single-line native rows. */
-}
-.ov-thinking-control select:disabled {
-  opacity: 0.6;
-}
-.ov-thinking-control select:focus-visible,
+.ov-reasoning-trigger { position: relative; cursor: pointer; }
+.ov-reasoning-chevron { position: absolute; right: 9px; top: 50%; transform: translateY(-55%); }
+.ov-reasoning-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 100; width: max-content; min-width: 100%; padding: 5px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 6px 24px #00000026; }
+.ov-reasoning-heading, .ov-reasoning-option { display: block; width: 100%; margin: 0; padding: 7px 16px; text-align: center; font-size: 14px; line-height: 20px; }
+.ov-reasoning-heading { font-weight: 700; color: var(--muted); }
+.ov-reasoning-option { border: 0; border-radius: 5px; color: var(--ink); background: transparent; font-weight: 500; cursor: pointer; }
+.ov-reasoning-option[aria-selected="true"] { font-weight: 700; }
+.ov-reasoning-option.ov-reasoning-active { background: var(--accent-button); color: #fff; }
+.ov-reasoning-trigger:disabled { opacity: 0.6; cursor: default; }
+.ov-reasoning-trigger:focus-visible,
 .ov-composer-controls .ov-diagnostics-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

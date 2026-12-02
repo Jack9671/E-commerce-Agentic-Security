@@ -90,10 +90,11 @@ test("chat, persisted history, diagnostics, review edits, and one wallet credit"
     .click(); // Close the optional panel.
   await customer
     .getByRole("combobox", { name: "Reasoning" })
-    .selectOption("low"); // Change preferences between turns.
+    .click(); // Open reasoning choices between turns.
+  await customer.getByRole("option", { name: "Low", exact: true }).click(); // Commit the saved thread preference.
   await expect(
     customer.getByRole("combobox", { name: "Reasoning" }),
-  ).toHaveValue("low"); // Use the saved thread preference.
+  ).toHaveText(/^Low/); // Use the saved thread preference.
   await customer
     .locator(".ov-thread-selected").getByRole("button", { name: "Rename conversation", exact: true })
     .click(); // Open the focus-trapped rename dialog.

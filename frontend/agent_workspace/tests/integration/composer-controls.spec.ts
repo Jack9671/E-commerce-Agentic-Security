@@ -22,23 +22,23 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
     if (request.method() !== "OPTIONS" && !(path in responses)) unexpected.push(path); // Never silently accept a submission.
     await route.fulfill({ status: request.method() === "OPTIONS" ? 204 : path in responses ? 200 : 500, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" }, contentType: "application/json", body: request.method() === "OPTIONS" ? "" : JSON.stringify(responses[path] ?? {}) }); // Keep all traffic inside this fixture.
   }); // No private environment files or live credentials are used.
-  await page.setViewportSize({ width: 1440, height: 900 }); // Start the native-menu review at the desktop size.
+  await page.setViewportSize({ width: 1440, height: 900 }); // Start the menu review at the desktop size.
   await page.goto("/optimaval/chat"); // Load the real React application.
   const draft: string = "Which shoes would match this outfit?"; // Reuse one unsent example throughout transfer checks.
   const composer = page.locator(".ov-composer"); // Scope controls to the prompt region.
   const thinking = composer.getByRole("combobox", { name: "Reasoning" }); // Require the moved selector inside the form.
   await expect(thinking).toBeVisible(); // Wait for account restoration and lazy chat startup.
-  await expect(thinking.locator("optgroup")).toHaveAttribute("label", "Reasoning"); // Explain the levels only inside the opened native menu.
-  await expect(thinking.locator("option")).toHaveText(["Off", "Low", "High", "Max"]); // Preserve all actual levels in the opened native menu.
-  const originalWidth: number = (await thinking.boundingBox())!.width; // Measure native content sizing at the normal font size.
+  const originalWidth: number = (await thinking.boundingBox())!.width; // Measure content sizing at the normal font size.
   await thinking.evaluate((element): void => { element.style.fontSize = "22px"; }); // Check that longer rendered labels can expand the box.
   expect((await thinking.boundingBox())!.width).toBeGreaterThan(originalWidth); // Reject a fixed pixel width that clips larger text.
   await thinking.evaluate((element): void => { element.style.removeProperty("font-size"); }); // Restore the actual application style for screenshots.
-  await thinking.selectOption("high"); // Change only the next conversation preference.
+  await thinking.click(); await page.getByRole("option", { name: "High", exact: true }).click(); // Change only the next conversation preference.
   await page.getByRole("textbox", { name: "Message Optimaval" }).fill(draft); // Keep text intact while using controls.
   await expect(page.getByText("Thinking", { exact: true })).toHaveCount(0); // Remove the separate label from the prompt region.
-  await thinking.click(); // Open the native choice panel with its nonselectable heading.
+  await thinking.click(); // Open the centered choice panel with its nonselectable heading.
   await page.screenshot({ path: "agent_workspace/artifacts/composer-reasoning-menu.png" }); // Capture the opened-menu review separately.
+  await expect(page.getByRole("listbox", { name: "Reasoning" })).toBeVisible(); // The actual popup must be rendered for visual review.
+  await expect(page.getByRole("option")).toHaveText(["Off", "Low", "High", "Max"]); // Preserve the four provider values.
   await page.keyboard.press("Escape"); // Close without changing the selected mode or submitting.
   const budget = composer.getByRole("button", { name: "Agent Budget", exact: true }); // Use the renamed full-page action.
   await expect(budget).toHaveAttribute("type", "button"); // A budget click must never submit the form.
@@ -48,11 +48,22 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
       const toggle = page.getByRole("button", { name: `Switch to ${theme} theme`, exact: true }); // Use normal appearance controls.
       if (await toggle.count()) await toggle.click(); // Avoid reversing the requested theme.
       await expect(page.locator(".ov-conversation-settings").getByRole("combobox", { name: "Reasoning" })).toHaveCount(0); // Remove Thinking from the old settings row.
-      await expect(thinking).toHaveValue("high"); // Preserve the account-scoped preference.
+      await expect(thinking).toHaveText(/^High/); // Preserve the account-scoped preference.
       await expect(thinking).toHaveAttribute("title", "Current mode: High"); // Expose the current choice while showing the selected level in the closed box.
       await expect(page.getByRole("textbox", { name: "Message Optimaval" })).toHaveValue(draft); // Preserve the unsent prompt.
       await expect(composer.getByRole("button", { name: "Send message" })).toBeInViewport(); // Keep Send visible at every size.
-      await budget.focus(); // Inspect visible keyboard focus beside Thinking.
+      await thinking.click(); // Inspect every opened full-page popup in both palettes.
+      const centered: boolean = await page.locator(".ov-reasoning-menu").evaluate((menu): boolean => { // Compare rendered text centers with each row's center.
+        return Array.from(menu.querySelectorAll(".ov-reasoning-heading, .ov-reasoning-option")).every((row): boolean => { // Include the heading and all mode words.
+          const range: Range = document.createRange(); range.selectNodeContents(row); // Measure text glyphs rather than padded boxes.
+          const text: DOMRect = range.getBoundingClientRect(); const box: DOMRect = row.getBoundingClientRect(); // Read actual browser geometry.
+          return Math.abs(text.x + text.width / 2 - (box.x + box.width / 2)) < 1; // Require centering within one pixel.
+        }); // Every row uses the same center.
+      }); // This check fails for the native menu indentation shown in the user's screenshot.
+      expect(centered).toBe(true); // Prove heading and levels share the correct horizontal center.
+      await page.screenshot({ path: `agent_workspace/artifacts/reasoning-menu-full-${viewport.width}-${theme}.png` }); // Save the visible open menu for human inspection.
+      await page.keyboard.press("Escape"); // Cancel without changing settings.
+      await budget.focus(); // Inspect visible keyboard focus beside Reasoning.
       await page.screenshot({ path: `agent_workspace/artifacts/composer-full-${viewport.width}-${theme}.png` }); // Keep synthetic visual evidence ignored.
       await budget.press("Enter"); // Open the budget using the keyboard without submitting.
       const panel = page.getByRole("complementary", { name: "Agent Budget", exact: true }); // Use the renamed accessible panel.
@@ -63,8 +74,8 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
       await panel.getByRole("button", { name: "Close Agent Budget", exact: true }).click(); // Stop polling and restore the prompt.
       await page.getByRole("link", { name: "Common Days Logo", exact: true }).click(); // Transfer through in-app navigation.
       await page.getByRole("button", { name: "Open Optimaval chat", exact: true }).click(); // Open the shared compact surface.
-      await expect(thinking).toHaveValue("high"); // Keep Thinking inside the compact composer.
-      await expect(thinking.locator("optgroup")).toHaveAttribute("label", "Reasoning"); // Preserve the menu heading on the side panel.
+      await expect(thinking).toHaveText(/^High/); // Keep Thinking inside the compact composer.
+
       await expect(page.getByRole("textbox", { name: "Message Optimaval" })).toHaveValue(draft); // Keep the same draft across surfaces.
       await expect(composer.getByRole("button", { name: "Agent Budget", exact: true })).toHaveCount(0); // Budget remains a full-page feature.
       await expect(page.getByRole("combobox", { name: "Conversations" })).toBeVisible(); // Preserve the conversation picker above messages.
@@ -75,6 +86,9 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
         await expect(thinking).toBeInViewport(); // Keep the moved control usable after resizing.
         await divider.press("Home"); // Review the narrowest permitted panel.
       } // Mobile uses the existing full-width overlay instead.
+      await thinking.click(); // Inspect the actual open popup on every compact viewport.
+      await page.screenshot({ path: `agent_workspace/artifacts/reasoning-menu-compact-${viewport.width}-${theme}.png` }); // Capture actual popup text, not an operating-system menu.
+      await page.keyboard.press("Escape"); // Preserve the selected level and draft.
       await thinking.focus(); // Include the selector focus treatment in compact screenshots.
       await expect(composer.getByRole("button", { name: "Send message" })).toBeInViewport(); // Keep compact Send visible.
       await page.screenshot({ path: `agent_workspace/artifacts/composer-compact-${viewport.width}-${theme}.png` }); // Save both palettes at all review sizes.
@@ -83,9 +97,9 @@ test("composer controls, draft continuity, and responsive Agent Budget", async (
     } // Finish both theme reviews.
   } // Finish the responsive matrix.
   await thinking.focus(); // Check normal keyboard adjustment after all transfers.
-  await thinking.press("ArrowUp"); // Move High to Low with the native select keyboard behavior.
-  await thinking.press("Tab"); // Commit the native selection consistently across platforms.
-  await expect(thinking).toHaveValue("low"); // Keep keyboard operation functional.
+  await thinking.press("ArrowUp"); // Move High to Low with the combobox keyboard behavior.
+  await thinking.press("Enter"); // Confirm the highlighted option without submitting the chat form.
+  await expect(thinking).toHaveText(/^Low/); // Keep keyboard operation functional.
   await expect(thinking).toHaveAttribute("title", "Current mode: Low"); // Keep the selected level accurate after keyboard input.
   expect(unexpected).toEqual([]); // No native run, creation, or other write is permitted in this UI review.
   expect(errors).toEqual([]); // Require a clean browser runtime.

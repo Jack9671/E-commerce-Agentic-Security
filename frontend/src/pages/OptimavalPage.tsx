@@ -1,3 +1,4 @@
+import { ReasoningSelect } from "../components/ReasoningSelect"; // Center reasoning choices consistently on both chat surfaces.
 import { ChatImageHistory } from "../components/ChatImageHistory"; // Render persisted image prompts on both surfaces.
 import {
   useCallback,
@@ -39,7 +40,6 @@ import {
 import { useResizableWidth } from "../hooks/useResizableWidth"; // Support pointer and keyboard sidebar resizing.
 import "../optimaval.css"; // Keep the workspace design separate from existing storefront layouts.
 
-const THINKING: ThinkingMode[] = ["off", "low", "high", "max"]; // Offer the existing provider choices.
 const MEMORY_TYPES: MemoryType[] = ["semantic", "episodic", "procedural"]; // Show exactly three memory cards.
 const MEMORY_LABELS: Record<MemoryType, string> = {
   semantic: "Facts & preferences",
@@ -296,7 +296,7 @@ function ChatContent({
       });
   }, [chat.history, chat.partial, chat.interrupts]); // Follow new messages until the reader scrolls upward.
   const locked: boolean = chat.running || chat.interrupts.length > 0 || sending; // Freeze settings during active work or review.
-  const selectedThinking: string = String(chat.thread?.metadata?.thinking_mode || thinking); // Keep the current native option and tooltip synchronized.
+  const selectedThinking = (chat.thread?.metadata?.thinking_mode || thinking) as ThinkingMode; // Preserve the selected backend reasoning level.
   const examples: string[] =
     account?.role === "seller"
       ? [
@@ -863,32 +863,14 @@ function ChatContent({
             />
             <div className="ov-composer-bottom">
               <div className="ov-composer-controls">
-                <label className="ov-thinking-control">
-                  <select
-                    aria-label="Reasoning"
-                    title={`Current mode: ${selectedThinking.charAt(0).toUpperCase() + selectedThinking.slice(1)}`}
-                    value={selectedThinking}
-                    disabled={locked}
-                    onChange={(event): void => {
-                      const value = event.target.value as ThinkingMode;
-                      if (chat.thread)
-                        void chat
-                          .update({ thinking_mode: value })
-                          .catch(() => undefined);
-                      else setThinking(value);
-                    }}
-                  >
-                    <optgroup label="Reasoning">
-                      {THINKING.map(
-                        (value: ThinkingMode): ReactNode => (
-                          <option value={value} key={value}>
-                            {value.charAt(0).toUpperCase() + value.slice(1)}
-                          </option>
-                        ),
-                      )}
-                    </optgroup>
-                  </select>
-                </label>
+                <ReasoningSelect
+                  value={selectedThinking}
+                  disabled={locked}
+                  onChange={(value: ThinkingMode): void => {
+                    if (chat.thread) void chat.update({ thinking_mode: value }).catch(() => undefined);
+                    else setThinking(value);
+                  }}
+                />
                 {!compact && (
                   <button
                     className={`ov-diagnostics-toggle ${diagnosticsOpen ? "ov-active" : ""}`}
